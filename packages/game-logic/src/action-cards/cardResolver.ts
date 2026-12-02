@@ -51,11 +51,14 @@ export type ResolutionEffect =
   | { kind: 'forbidden'; targetId: string; cardId: string; reason: string }
   | { kind: 'no_effect'; targetId: string; cardId: string; reason: string };
 
+export type CardResolveImmunity = { immuneToForbid: string }
+  & ({ characterId: string } | { locationId: string });
+
 // ── Main resolver ────────────────────────────────────────────────────────────
 
 export function resolveAllCards(
   playedCards: PlayedCard[],
-  immunities: Array<{ characterId: string; immuneToForbid: string }> = [],
+  immunities: CardResolveImmunity[] = [],
   /** WM 旧印（Ex≥3）：跳过禁止密谋互抵规则 */
   skipForbidIntrigueNullification = false,
 ): ResolutionEffect[] {
@@ -128,23 +131,15 @@ export function resolveAllCards(
           });
           continue;
         }
-        // 免疫检查：如果目标角色对此禁止类型免疫，跳过
-        if (targetType === 'character') {
-          const isImmune = immunities.some(
-            im => im.characterId === targetId && im.immuneToForbid === e.def.actionFamily
-          );
-          if (isImmune) {
-            effects.push({
-              kind: 'no_effect',
-              targetId,
-              cardId: e.card.id,
-              reason: `角色身份能力无视${e.def.actionFamily}`,
-            });
-            continue;
-          }
+        const isImmune = immunities.some(im => im.immuneToForbid === e.def.actionFamily
+          && (targetType === 'character'
+            ? 'characterId' in im && im.characterId === targetId
+            : 'locationId' in im && im.locationId === targetId));
+        if (isImmune) {
+          effects.push({ kind: 'no_effect', targetId, cardId: e.card.id, reason: '无视该禁止效果' });
+          continue;
         }
-        const blocked = e.def.actionFamily.replace('forbid_', '');
-        forbidFamilies.add(blocked);
+        forbidFamilies.add(e.def.actionFamily.replace('forbid_', ''));
       }
     }
 

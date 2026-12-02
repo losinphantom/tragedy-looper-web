@@ -1,4 +1,4 @@
-import { getActionDeckIdsForSeat, getMaxCardsForSeat, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -75,6 +75,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const viewerSeatId = playerID ?? null;
   const isSpectator = viewerSeatId === null;
 
+  const [cultistChoices, setCultistChoices] = useState<string[]>([]);
   const [selectedHandCard, setSelectedHandCard] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'log' | 'public' | 'secret'>('public');
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
@@ -95,6 +96,8 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   // ── Derived state ──
   const isMastermind = viewerSeatId === '0';
+  const resolvingCardChoices = ctx.phase === 'resolve_cards' && hasCardResolveChoiceWindow(_realG);
+  const eligibleCultists = isMastermind && resolvingCardChoices ? getCultistCardResolveChoices(_realG) : [];
   const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
   const handEntries = handDeckIds.flatMap(deckId =>
     (G.seatHands[deckId] || []).map(cardTemplateId => ({ deckId, cardTemplateId })));
@@ -606,6 +609,26 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         />
       </div>
 
+      {resolvingCardChoices && (
+        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-800 bg-slate-950 p-2 text-xs text-slate-300">
+          <span>行动卡已翻开，等待结算。</span>
+          {eligibleCultists.map(characterId => (
+            <label key={characterId} className="flex cursor-pointer items-center gap-1">
+              <input
+                type="checkbox"
+                checked={cultistChoices.includes(characterId)}
+                onChange={event => {
+                  const checked = event.target.checked;
+                  setCultistChoices(current => checked
+                    ? [...current, characterId] : current.filter(id => id !== characterId));
+                }}
+              />
+              {getCharLabel(characterId)}发动邪教徒
+            </label>
+          ))}
+        </div>
+      )}
+
       {/* Footer: Hand + Controls */}
       <HandArea
         myHand={myHand}
@@ -634,7 +657,14 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         hasPendingAbilitiesForPhase={hasPendingAbilitiesForPhase}
         hasMandatoryPendingAbilities={hasMandatoryPendingAbilities}
         moves={{
-          advancePhase: moves.advancePhase,
+          advancePhase: () => {
+            if (resolvingCardChoices) {
+              moves.advancePhase(cultistChoices.filter(id => eligibleCultists.includes(id)));
+              setCultistChoices([]);
+            } else {
+              moves.advancePhase();
+            }
+          },
           finishAbilities: moves.finishAbilities,
           skipAllAbilities: moves.skipAllAbilities,
           recallCard: moves.recallCard,

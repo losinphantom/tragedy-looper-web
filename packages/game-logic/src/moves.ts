@@ -1,3 +1,5 @@
+import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
+import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 /**
  * Game Moves — controlled player actions.
  *
@@ -572,7 +574,9 @@ function restoreSnapshotPayload(
 //   3. Ready-gate for protagonist simultaneous play
 //   4. events.endPhase() — phases.ts `next` handles the routing
 
-const advancePhase: Move<TragedyGameState> = ({ G, ctx, events, playerID }) => {
+const advancePhase: Move<TragedyGameState> = (
+  { G, ctx, events, playerID }, cultistChoices: string[] = [],
+) => {
   if (!playerID) return INVALID_MOVE;
   const phase = ctx.phase || '';
   const isMastermind = playerID === '0';
@@ -599,6 +603,18 @@ const advancePhase: Move<TragedyGameState> = ({ G, ctx, events, playerID }) => {
 
   if (hasPendingPhaseCheckpointWork(G, phase)) {
     return INVALID_MOVE;
+  }
+
+  const cardResolveChoiceWindow = phase === 'resolve_cards' && hasCardResolveChoiceWindow(G);
+  if (!Array.isArray(cultistChoices) || (cultistChoices.length > 0 && !cardResolveChoiceWindow)) {
+    return INVALID_MOVE;
+  }
+  if (cardResolveChoiceWindow) {
+    const eligible = getCultistCardResolveChoices(G);
+    if (new Set(cultistChoices).size !== cultistChoices.length
+        || cultistChoices.some(choice => !eligible.includes(choice))) return INVALID_MOVE;
+    beginResolveCardsPhase(G, cultistChoices);
+    return;
   }
 
   // Ending the night also passes every still-optional night choice.

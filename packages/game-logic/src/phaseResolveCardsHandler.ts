@@ -5,6 +5,7 @@ import { getCharacterLabel } from './data/translationService';
 import { PROTAGONIST_DECK_IDS } from './playerConfig';
 import { autoResolve } from './engine/autoResolve';
 import { manualPrompt } from './engine/manualFallback';
+import { applyCultistForbidIntrigueImmunity } from './rules/cultistCardResolve';
 import { runModuleLifecycle } from './rules/moduleLifecycle';
 import type { TimelineJsonValue } from './timeline/factSchema';
 import {
@@ -419,7 +420,7 @@ function applyHopePlusOneLinkage(
   });
 }
 
-export function beginResolveCardsPhase(G: TragedyGameState): void {
+export function beginResolveCardsPhase(G: TragedyGameState, cultistChoices: string[] = []): void {
   const flowId = startTimelineFlow(G);
   appendResolveFact(G, flowId, 'resolve-cards-begin', {
     publicLog: ['▶ 行动卡结算开始'],
@@ -429,11 +430,26 @@ export function beginResolveCardsPhase(G: TragedyGameState): void {
 
   const resolveCardsState = runModuleLifecycle(G, 'resolve_cards');
   const wmOldSealActive = resolveCardsState.oldSealActive === true;
-  const effects = resolveAllCards(
-    buildCardsForResolve(G),
-    G.v1.cardResolveImmunities,
-    wmOldSealActive,
-  );
+  const cards = buildCardsForResolve(G);
+  if (cultistChoices.length > 0) {
+    // Movement resolves before the other Forbid effects. Preview only moves
+    // so the ability follows the actual destination without replaying counters.
+    const preview: TragedyGameState = {
+      ...G,
+      publicLog: [],
+      fullLog: [],
+      v1: {
+        ...G.v1,
+        characters: Object.fromEntries(Object.entries(G.v1.characters)
+          .map(([id, character]) => [id, { ...character }])),
+      },
+    };
+    applyEffects(preview, resolveAllCards(cards).filter(effect => effect.kind === 'move'));
+    for (const characterId of cultistChoices) {
+      applyCultistForbidIntrigueImmunity(G, characterId, preview.v1.characters);
+    }
+  }
+  const effects = resolveAllCards(cards, G.v1.cardResolveImmunities, wmOldSealActive);
 
   emitResolveFrames(G, effects, flowId);
   appendResolveFact(G, flowId, 'resolve-cards-complete', {

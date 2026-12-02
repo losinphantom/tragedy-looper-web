@@ -17,6 +17,7 @@ import { recordRevealedRole, wasRoleRevealedBefore } from '../revealTracker';
 import { factorHadCityKeyPersonDeathSnapshot } from './deathSnapshots';
 import { applyCharacterTokenDelta } from './ahrState';
 import { getEffectiveRoleId } from './ahrEffectiveRoles';
+import { applyCultistForbidIntrigueImmunity } from './cultistCardResolve';
 import {
   allAliveAtLocation,
   allOtherAliveAtLocation,
@@ -237,15 +238,10 @@ export const roleProcessors: RuleProcessor[] = [
       if (!charId) return ok(false);
       const c = ctx.G.v1.characters[charId];
       if (!c || !c.alive) return ok(false);
-      return ok(true, '邪教徒可无视禁止密谋效果');
+      return ok(true, '邪教徒可无视禁止密谋效果', true);
     },
     execute(ctx) {
-      // 实际设置免疫标记，cardResolver 会读取跳过对应禁止
-      ctx.G.v1.cardResolveImmunities.push({
-        characterId: ctx.characterId!,
-        immuneToForbid: 'forbid_intrigue',
-      });
-      ctx.G.fullLog.push(`[身份能力] 邪教徒 ${ctx.characterId} 无视了禁止密谋`);
+      applyCultistForbidIntrigueImmunity(ctx.G, ctx.characterId!);
     },
   },
 

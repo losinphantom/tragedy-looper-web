@@ -53,6 +53,7 @@ import {
   beginIncidentsPhase,
   beginLoopEndCheckPhase,
 } from './phaseCheckpointHandlers';
+import { hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 
 /** 双模式分派：根据 settings.autoResolve 选择自动结算或手动提示 */
@@ -269,7 +270,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
   resolve_cards: {
     turn: allPlayersActive,
     onBegin: ({ G }) => {
-      beginResolveCardsPhase(G);
+      if (!hasCardResolveChoiceWindow(G)) beginResolveCardsPhase(G);
     },
     next: ({ G }) => G.v1.loopLost ? 'loop_end_check' : 'mastermind_abilities',
   },

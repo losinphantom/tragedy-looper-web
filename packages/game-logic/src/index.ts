@@ -198,3 +198,5 @@ export {
 } from './data/translationService';
 
 export { getActionDeckIdsForSeat, getMaxCardsForSeat, usesSeparateProtagonistDecks } from './playerConfig';
+
+export { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';

@@ -18,7 +18,7 @@ import type { Game } from 'boardgame.io';
 import { moves } from './moves';
 import { phases } from './phases';
 import { getActionDeckIdsForSeat } from './playerConfig';
-import type { PlayedCard } from './action-cards/cardResolver';
+import type { CardResolveImmunity, PlayedCard } from './action-cards/cardResolver';
 import type { TimelineState } from './timeline/factSchema';
 import { createInitialTimelineState } from './timeline/factWriter';
 import { projectTimelineForViewer } from './timeline/viewerFactProjection';
@@ -250,7 +250,7 @@ export interface TragedyGameState extends MatchState {
     /** Flag set by declareLoopLoss move — triggers immediate loop end */
     loopLost: boolean;
     /** card_resolve 免疫列表：处理器在结算前设置，cardResolver 读取跳过对应禁止 */
-    cardResolveImmunities: Array<{ characterId: string; immuneToForbid: string }>;
+    cardResolveImmunities: CardResolveImmunity[];
 
     // ── Auto-resolve engine state (Mastermind-only secrets) ────────────────
     /** Character → hidden role mapping (e.g. student_m → 'key_person') */
@@ -499,6 +499,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
   moves: {
     ...moves,
     playCard: { move: moves.playCard, redact: true },
+    advancePhase: { move: moves.advancePhase, redact: true },
     confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
     skipAbility: { move: moves.skipAbility, redact: true, client: false },
   },
@@ -691,6 +692,7 @@ function filterForPlayer(
       activeRuleDefinitions: isMastermind ? G.v1.activeRuleDefinitions : [],
       castDefinitions: isMastermind ? G.v1.castDefinitions : [],
       // 非剧作家不接收隐藏能力队列，避免从数量或顺序反推出秘密状态。
+      cardResolveImmunities: isMastermind ? G.v1.cardResolveImmunities : [],
       pendingAbilities: isMastermind ? (G.v1.pendingAbilities || []) : [],
       abilityPhase: isMastermind ? G.v1.abilityPhase : 'idle',
       // goodwillInteraction: 队长和剧作家可见 eligibleAbilities，其他主角不可见
