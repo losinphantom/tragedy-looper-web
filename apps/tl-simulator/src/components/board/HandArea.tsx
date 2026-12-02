@@ -293,6 +293,15 @@ export const HandArea: React.FC<HandAreaProps> = ({
   onPreviewCard,
   onRecallCard,
 }) => {
+  const [browsedDeck, setBrowsedDeck] = React.useState<string | null>(null);
+  const decks = [...new Set(handDeckIds)];
+  const currentDeck = browsedDeck !== null && decks.includes(browsedDeck)
+    ? browsedDeck : decks.find(deck => !spentDeckIds?.includes(deck)) ?? decks[0];
+  const handEntries = myHand.flatMap((card, idx) => {
+    const deckId = handDeckIds?.[idx];
+    return decks.length > 1 && deckId !== currentDeck ? [] : [{ card, idx, deckId }];
+  });
+  const deckLabels: Record<string, string> = { '1': '橙色', '2': '绿色', '3': '蓝色' };
   const isSpectator = playerID == null;
 
   // Cards played by this seat (for recall)
@@ -382,13 +391,28 @@ export const HandArea: React.FC<HandAreaProps> = ({
         </div>
 
         {/* ── CENTER ZONE: Hand Cards ── */}
-        <div className="flex-1 flex justify-center pb-1">
+        <div className="flex-1 flex flex-col items-center justify-end gap-1 pb-1">
+          {decks.length > 1 && (
+            <div className="flex gap-2" aria-label="主角牌组">
+              {decks.map(deckId => (
+                <button
+                  key={deckId}
+                  type="button"
+                  aria-pressed={deckId === currentDeck}
+                  onClick={() => { setBrowsedDeck(deckId); setSelectedHandCard(null); }}
+                  className={cn('rounded border px-2 py-1 text-[10px]',
+                    deckId === currentDeck ? 'border-loop-400 text-white' : 'border-slate-700 text-slate-400')}
+                >
+                  {deckLabels[deckId]}{spentDeckIds?.includes(deckId) ? ' · 已出牌' : ''}
+                </button>
+              ))}
+            </div>
+          )}
           <Tooltip.Provider skipDelayDuration={80}>
             <div data-hand-drop-zone="true" className="flex gap-2 2xl:gap-3 items-end h-[120px] 2xl:h-[160px] relative">
               {myHand.length > 0 ? (
-                myHand.map((card, idx) => {
+                handEntries.map(({ card, idx, deckId }) => {
                   const isSelected = selectedHandCard === idx;
-                  const deckId = handDeckIds?.[idx];
                   const isPlayPhase = effectiveCanPlayCards && (!deckId || !spentDeckIds?.includes(deckId));
                   return (
                     <HandCardButton

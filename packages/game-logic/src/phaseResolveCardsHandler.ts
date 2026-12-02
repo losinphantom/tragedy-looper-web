@@ -2,7 +2,7 @@ import type { TragedyGameState } from './game';
 import { type PlayedCard, resolveAllCards, applyEffects } from './action-cards/cardResolver';
 import { getCard, getCardLabel } from './data/cardService';
 import { getCharacterLabel } from './data/translationService';
-import { getProtagonistSeats, PROTAGONIST_DECK_IDS } from './playerConfig';
+import { PROTAGONIST_DECK_IDS } from './playerConfig';
 import { autoResolve } from './engine/autoResolve';
 import { manualPrompt } from './engine/manualFallback';
 import { runModuleLifecycle } from './rules/moduleLifecycle';
@@ -399,9 +399,8 @@ function applyHopePlusOneLinkage(
   );
   if (hopePlayed.length !== 1 || hopeCollision) return;
 
-  const deckIds = G.v1.settings.playerCount === 3 ? PROTAGONIST_DECK_IDS : getProtagonistSeats(G);
-  for (const seatId of deckIds) {
-    const hand = G.seatHands[seatId];
+  for (const deckId of PROTAGONIST_DECK_IDS) {
+    const hand = G.seatHands[deckId];
     if (!hand) continue;
     const index = hand.indexOf('protagonist_hope_plus_1');
     if (index !== -1) {

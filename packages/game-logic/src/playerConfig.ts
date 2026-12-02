@@ -18,6 +18,7 @@ export function getProtagonistSeats(G: TragedyGameState): string[] {
 }
 
 /**
+ * The sole protagonist in a duel controls all three physical decks.
  * In a three-player game, each protagonist keeps their own deck.
  * The third deck follows the Leader; its card history does not change owners.
  */
@@ -25,6 +26,7 @@ export function getActionDeckIdsForSeat(G: TragedyGameState, seatId: string): st
   if (seatId === '0') return ['0'];
   const seats = getProtagonistSeats(G);
   if (!seats.includes(seatId)) return [];
+  if (G.v1.settings.playerCount === 2) return [...PROTAGONIST_DECK_IDS];
   if (G.v1.settings.playerCount === 3 && seatId === G.v1.leader) {
     return [seatId, PROTAGONIST_DECK_IDS.find(id => !seats.includes(id))!];
   }
@@ -32,7 +34,7 @@ export function getActionDeckIdsForSeat(G: TragedyGameState, seatId: string): st
 }
 
 export function usesSeparateProtagonistDecks(G: TragedyGameState, seatId: string): boolean {
-  return seatId !== '0' && G.v1.settings.playerCount === 3;
+  return seatId !== '0' && G.v1.settings.playerCount < 4;
 }
 
 /**
@@ -44,9 +46,7 @@ export function usesSeparateProtagonistDecks(G: TragedyGameState, seatId: string
 export function getMaxCardsForSeat(G: TragedyGameState, seatId: string): number {
   if (seatId === '0') return 3; // 剧作家始终 3 张
 
-  const decks = getActionDeckIdsForSeat(G, seatId);
-  if (G.v1.settings.playerCount === 2 && decks.length === 1) return 3;
-  return decks.length;
+  return getActionDeckIdsForSeat(G, seatId).length;
 }
 
 /** 是否需要队长轮换（2 人模式不轮换） */

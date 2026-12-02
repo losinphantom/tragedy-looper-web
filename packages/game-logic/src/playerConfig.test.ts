@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TragedyGameState } from './game';
 import {
   getProtagonistSeats,
+  getActionDeckIdsForSeat,
   getMaxCardsForSeat,
   shouldRotateLeader,
   detectPlayerCount,
@@ -32,6 +33,13 @@ describe('playerConfig', () => {
     it('returns ["1","2","3"] for 4-player', () => {
       expect(getProtagonistSeats(makeG(4))).toEqual(['1', '2', '3']);
     });
+  });
+
+  it('assigns each colored deck to the sole protagonist only', () => {
+    const G = makeG(2);
+    expect(getActionDeckIdsForSeat(G, '1')).toEqual(['1', '2', '3']);
+    expect(getActionDeckIdsForSeat(G, '2')).toEqual([]);
+    expect(getActionDeckIdsForSeat(G, '0')).toEqual(['0']);
   });
 
   describe('getMaxCardsForSeat', () => {

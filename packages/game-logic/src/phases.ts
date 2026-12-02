@@ -28,7 +28,7 @@ import type { PhaseConfig } from 'boardgame.io';
 import { Stage } from 'boardgame.io/core';
 import type { TragedyGameState } from './game';
 import { buildMastermindDeck, buildProtagonistDeck } from './data/cardService';
-import { getProtagonistSeats, getDeckCountForSeat, PROTAGONIST_DECK_IDS } from './playerConfig';
+import { getProtagonistSeats, PROTAGONIST_DECK_IDS } from './playerConfig';
 import { CHARACTERS, getTragedySetById } from '@tragedy/domain';
 import { addToken, clearAllTokens, createEmptyTokenBag } from './utils/tokenHelpers';
 import { getCharacterLabel, getLocalizedTerm } from './data/translationService';
@@ -77,20 +77,7 @@ const allPlayersActive = {
 
 function resetAllHands(G: TragedyGameState) {
   G.seatHands['0'] = buildMastermindDeck();
-  const seats = getProtagonistSeats(G);
-  // 清空所有主角座位手牌
-  for (const s of PROTAGONIST_DECK_IDS) {
-    G.seatHands[s] = [];
-  }
-  if (G.v1.settings.playerCount === 3) {
-    for (const deckId of PROTAGONIST_DECK_IDS) G.seatHands[deckId] = buildProtagonistDeck();
-  } else {
-    for (const seat of seats) {
-      for (let i = 0; i < getDeckCountForSeat(G, seat); i++) {
-        G.seatHands[seat].push(...buildProtagonistDeck());
-      }
-    }
-  }
+  for (const deckId of PROTAGONIST_DECK_IDS) G.seatHands[deckId] = buildProtagonistDeck();
   G.board.usedOncePerLoopCards = [];
 }
 

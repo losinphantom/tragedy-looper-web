@@ -3,6 +3,7 @@ import { Local } from 'boardgame.io/multiplayer';
 import { expect, it } from 'vitest';
 import { getPlayableHand } from '../action-cards/cardRegistry';
 import { TragedyLooper } from '../game';
+import { getActionDeckIdsForSeat } from '../playerConfig';
 
 it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('takes two local clients through a tutorial match (%s)', (scenario) => {
   const multiplayer = Local();
@@ -35,8 +36,33 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
         client.moves.playCard(card, 'character', target);
         hand.splice(hand.indexOf(card), 1);
         hand.slice(0, 2).forEach((id, index) => client.moves.playCard(id, 'location', locations[index]));
-      } else {
+      } else if (seat === '0') {
         hand.slice(0, 3).forEach((card, index) => client.moves.playCard(card, 'location', locations[index]));
+      } else {
+        const limited = 'protagonist_forbid_movement';
+        if (scenario === 'survive' && G.day === 2) {
+          expect(G.board.usedOncePerLoopCards).toContain(`1:${limited}`);
+          expect(G.board.usedOncePerLoopCards).not.toContain(`2:${limited}`);
+          expect(G.board.usedOncePerLoopCards).not.toContain(`3:${limited}`);
+          expect(G.seatHands['1']).not.toContain(limited);
+          expect(G.seatHands['2']).toContain(limited);
+          expect(G.seatHands['3']).toContain(limited);
+          client.moves.playCard(limited, 'location', 'shrine', '1');
+          expect(client.getState()!.G.v1.playedCards.filter(card => card.playedBySeat === seat)).toHaveLength(0);
+        }
+        getActionDeckIdsForSeat(G, seat).forEach((deckId, index) => {
+          const useLimited = scenario === 'survive'
+            && ((G.day === 1 && deckId === '1') || (G.day === 2 && deckId !== '1'));
+          const card = useLimited ? limited
+            : getPlayableHand(G.seatHands[deckId], G.board.usedOncePerLoopCards, deckId)[0];
+          client.moves.playCard(card, 'location', locations[index], deckId);
+          if (scenario === 'survive' && G.day === 1 && deckId === '1') {
+            client.moves.playCard('protagonist_unease_plus_1', 'location', 'shrine', deckId);
+            expect(client.getState()!.G.v1.playedCards.filter(card => card.playedBySeat === seat)).toHaveLength(1);
+          }
+        });
+        expect(client.getState()!.G.v1.playedCards.filter(card => card.playedBySeat === seat)
+          .map(card => card.playedFromDeck)).toEqual(['1', '2', '3']);
       }
       expect(client.getState()!.G.v1.playedCards.filter(card => card.playedBySeat === seat)).toHaveLength(3);
       client.moves.advancePhase();
@@ -133,4 +159,4 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
     protagonist.stop();
     mastermind.stop();
   }
-});
+}, 20000);
