@@ -4,6 +4,7 @@ import { getIncidentLabel } from '@tragedy/domain';
 import type { ButterflyChoicePanelViewModel, IncidentPanelViewModel } from '../runtimeInteractionView';
 import {
   buildSidebarSlotOptions,
+  needsIncidentTargetSelection,
   type SidebarInteractionMoves,
   type SidebarTargetSelections,
 } from './sidebarInteractionHelpers';
@@ -66,7 +67,7 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
         <div className="space-y-2">
           {incidentPanel.entries.map((incident) => {
             const interactionId = incident.id;
-            const missingTargets = (incident.targetSlots || []).some((slot) => !incTargets[interactionId]?.[slot.slotId]);
+            const missingTargets = needsIncidentTargetSelection(incident.targetSlots, incTargets[interactionId]);
             return (
               <div key={interactionId} className="rounded-lg border border-red-800/30 bg-obsidian-900/60 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
@@ -75,29 +76,35 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
                     <div className="text-[9px] text-slate-500">犯人: {incident.culpritId ? getCharLabel(incident.culpritId) : '无'}</div>
                   </div>
                 </div>
-                {(incident.targetSlots || []).map((slot) => (
-                  <div key={`${interactionId}:${slot.slotId}`} className="mt-1.5">
-                    <div className="mb-1 text-[9px] font-bold text-red-300/70">{slot.label}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {buildSidebarSlotOptions(slot).map((option) => (
-                        <button
-                          key={option.id}
-                          onClick={() => setIncTargets((previous) => ({
-                            ...previous,
-                            [interactionId]: { ...(previous[interactionId] || {}), [slot.slotId]: option.id },
-                          }))}
-                          className={`rounded border px-2 py-0.5 text-[10px] font-bold transition-all ${
-                            incTargets[interactionId]?.[slot.slotId] === option.id
-                              ? 'border-red-500 bg-red-700 text-white'
-                              : 'border-slate-600/50 bg-obsidian-700 text-slate-400 hover:bg-obsidian-600'
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
+                {incident.targetSlots.map(slot => {
+                  const options = buildSidebarSlotOptions(slot);
+                  return (
+                    <div key={`${interactionId}:${slot.slotId}`} className="mt-1.5">
+                      <div className="mb-1 text-[9px] font-bold text-red-300/70">{slot.label}</div>
+                      <div className="flex flex-wrap gap-1">
+                        {options.length === 0 && (
+                          <span className="text-[10px] text-slate-400">无合法目标</span>
+                        )}
+                        {options.map(option => (
+                          <button
+                            key={option.id}
+                            onClick={() => setIncTargets((previous) => ({
+                              ...previous,
+                              [interactionId]: { ...(previous[interactionId] || {}), [slot.slotId]: option.id },
+                            }))}
+                            className={`rounded border px-2 py-0.5 text-[10px] font-bold transition-all ${
+                              incTargets[interactionId]?.[slot.slotId] === option.id
+                                ? 'border-red-500 bg-red-700 text-white'
+                                : 'border-slate-600/50 bg-obsidian-700 text-slate-400 hover:bg-obsidian-600'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div className="mt-2 flex gap-2">
                   <button
                     onClick={() => interactionMoves.resolveIncident(interactionId, true, incTargets[interactionId] || {})}

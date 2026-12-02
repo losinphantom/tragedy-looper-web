@@ -74,6 +74,16 @@ export function buildSidebarSlotOptions(slot: SidebarTargetSlot): SidebarSlotOpt
   ];
 }
 
+export function needsIncidentTargetSelection(
+  slots: SidebarTargetSlot[],
+  selections: Record<string, string> = {},
+): boolean {
+  return slots.some(slot => {
+    const options = buildSidebarSlotOptions(slot);
+    return options.length > 0 && !options.some(option => option.id === selections[slot.slotId]);
+  });
+}
+
 export function filterRelevantSidebarSlots(
   targetSlots: SidebarTargetSlot[],
   selectedTargets?: Record<string, string> | null,

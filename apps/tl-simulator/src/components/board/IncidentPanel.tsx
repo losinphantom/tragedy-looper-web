@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { getCharLabel, getTokenTypeLabel, LOCATION_LABELS_MAP } from './boardHelpers';
+import { getCharLabel } from './boardHelpers';
+import { buildSidebarSlotOptions, needsIncidentTargetSelection } from './sidebar/sidebarInteractionHelpers';
 import { InteractionDock, InteractionNotice } from './InteractionDock';
 import { getIncidentLabel } from '@tragedy/domain';
 import type { IncidentPanelViewModel } from './runtimeInteractionView';
@@ -66,29 +67,11 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({
               </div>
 
               {(inc.targetSlots || []).map(slot => {
-                const options = [
-                  ...((slot.kind === 'character' || slot.kind === 'character_or_location')
-                    ? (slot.eligibleCharacterIds || []).map(id => ({ id, label: getCharLabel(id) }))
-                    : []),
-                  ...((slot.kind === 'location' || slot.kind === 'character_or_location')
-                    ? (slot.eligibleLocationIds || []).map(id => ({ id, label: LOCATION_LABELS_MAP[id] || id }))
-                    : []),
-                  ...((slot.kind === 'token_type')
-                    ? (slot.eligibleTokenTypes || []).map(token => ({
-                      id: token,
-                      label: getTokenTypeLabel(token),
-                    }))
-                    : []),
-                  ...((slot.kind === 'choice')
-                    ? (slot.eligibleChoices || []).map(choice => ({
-                      id: choice.id,
-                      label: choice.label,
-                    }))
-                    : []),
-                ];
+                const options = buildSidebarSlotOptions(slot);
                 return (
                   <div key={`${key}:${slot.slotId}`} className="mt-3 flex flex-wrap gap-1.5">
                     <span className="w-full text-[10px] font-bold uppercase tracking-[0.2em] text-gold-300">{slot.label}</span>
+                    {options.length === 0 && <span className="text-[10px] text-slate-400">无合法目标</span>}
                     {options.map(option => (
                       <button
                         key={option.id}
@@ -112,7 +95,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={() => moves.resolveIncident(key, true, selectedTarget[key] || {})}
-                  disabled={(inc.targetSlots || []).some(slot => !selectedTarget[key]?.[slot.slotId])}
+                  disabled={needsIncidentTargetSelection(inc.targetSlots, selectedTarget[key])}
                   className="flex-1 rounded-xl border border-gold-600/50 bg-gold-800 px-3 py-2 text-xs font-black uppercase tracking-wider text-white transition-all hover:bg-gold-700 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   触发
