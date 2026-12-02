@@ -1,0 +1,30 @@
+# First Steps 规则核对与剧本来源
+
+这不是规则书，也不是全部规则已验证的声明。对照版本为 Z-Man 英文基础版；不同出版版本和社区剧本应分别标记，不能仅凭同名合并。
+
+## 剧本与资料
+
+- 项目教程 [The First Script](../../packages/domain/src/data/scripts/firstSteps/firstScript.ts) 的注册 ID 是 `first_steps_sample`。它与 [BakaFire 的官方同名剧本（有剧透）][first] 不是同一份。项目的 [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts) 验证前者，不代表官方第一剧本已整局验收。
+- [Prevailing Secrecy（有剧透）][second] 是 Z-Man 基础版第二个 First Steps 剧本；作为下一份规则对照样本，不是已有的手写内置剧本。项目另一份手写剧本是基础悲剧的 [传统合奏谋杀](../../packages/domain/src/data/scripts/basicTragedy/traditionalEnsembleMurder.ts)。
+- [剧本注册表](../../packages/domain/src/modules/scripts.module.ts) 引用两份中文、一份英文批量数据，注释记载批量 305 份、手写 2 份。当前分支未提交 `docs/game-knowledge/scripts/` 下这三份集合和枚举映射；不能把注释的 307 份当作公开分支的可用剧本数。优先从原始工作副本或备份恢复；正式恢复前不要提交空集合冒充原数据。
+- [社区剧本目录（有剧透）][catalog] 可供查找；其 [JSON 格式][schema] 与本项目的 [导入转换器](../../packages/domain/src/modules/scriptConverter.ts) 不是一套。若需要转换，先确认来源和再发布许可，再用少量剧本验证模组、特殊规则、角色与犯人映射，不直接覆盖原数据文件。
+
+## 已有回归与下一步
+
+| 规则点 | 已确认的预期行为 | 自动化证据与还没验证的范围 |
+| --- | --- | --- |
+| 事件触发与执行 | 谋杀条件满足但没有合法目标时，仍记录事件发生；不凭空生成目标。Increasing Unease 的两部分应由不同人物承受；没有合法第二人时可只执行第一部分。 | [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖无目标谋杀；[事件目标验证](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖 Increasing Unease。不等于官方第一剧本已验收。 |
+| 两人、三人主角牌组 | 每副物理牌组独立计算出牌与限用；两人局由一位主角操作三副，三人局第三副由当日队长操作。见[规则书双人／三人变体][players]。 | [两人教程对局](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)与[三人平行／顺序出牌](../../packages/game-logic/src/runtime/threePlayerMatch.test.ts)。不是浏览器操作验收。 |
+| 隐藏夜间能力 | 可选能力不发动时，主角不能从额外的公开操作、视图、日志得知有隐藏能力可选。要另看真正发动后应公开的效果；不能隐藏公共结果。 | [联机视图、日志及重连回归](../../packages/game-logic/src/runtime/nightPrivacy.test.ts)。不保证玩家无法从真人思考时长推断。 |
+| 邪教徒 | 剧作家可选是否发动；按移动结算后所在区域影响该地点和同区符合条件的角色。见[规则书身份说明][cultist]。 | [双客户端范围及隐藏信息回归](../../packages/game-logic/src/runtime/cultistCardResolve.test.ts)。 |
+| 官方第一剧本 | 需要分别核对夜间身份自动/可选能力、事件结果、即时败北与轮回结束判定。以 [官方场景及胜利路径（有剧透）][first] 为预期来源。 | 待按单条候选路径补一正一反，并比对剧作家、主角的公开和私有日志；不能用项目同名教程代替。 |
+| 官方第二剧本 | 分别核对学校地点上的阴谋、医院事件和远程谋杀；特别是地点标记与人物标记不可混算，目标与败北时点要分别验证。参见[官方场景（有剧透）][second]。 | [已有定向测试](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖医院零阴谋、关键人物死亡的公开日志及远程谋杀的目标合法性；待用官方剧本条件串联并检查双方视图。 |
+
+[败北条件实现说明](../../packages/game-logic/src/LOSS_CONDITIONS_README.md) 可作定位入口，不代替正式规则和在线对局验证。新增回归最好写清：官方版次与页码、最小开局状态、谁可以做什么、结果、双方各能看见什么。
+
+[first]: https://images-cdn.zmangames.com/us-east-1/filer_public/d2/1b/d21bf5e1-0661-4d8d-aa02-369b4204b7db/en-tragedylooper-masterbook_lowrez.pdf#page=17
+[second]: https://images-cdn.zmangames.com/us-east-1/filer_public/d2/1b/d21bf5e1-0661-4d8d-aa02-369b4204b7db/en-tragedylooper-masterbook_lowrez.pdf#page=21
+[players]: https://images.zmangames.com/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=41
+[cultist]: https://images.zmangames.com/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=32
+[catalog]: https://tragedy-looper.github.io/script/
+[schema]: https://github.com/Tragedy-Looper/tragedy-looper.github.io#how-to-add-new-content
