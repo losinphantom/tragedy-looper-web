@@ -52,7 +52,7 @@ export function buildIncidentResolutionInteractions(
 
 export function buildRuntimeInteractions(
   G: TragedyGameState,
-  _phase: string,
+  phase: string,
 ): RuntimeInteraction[] {
   const interactions: RuntimeInteraction[] = [];
 
@@ -60,8 +60,8 @@ export function buildRuntimeInteractions(
     id: `ability:${ability.id}`,
     kind: 'mastermind_ability' as const,
     actorSeat: '0',
-    phase: ability.phase || 'mastermind_abilities' as const,
-    blocking: true,
+    phase: phase === 'day_end' ? 'day_end' : ability.phase ?? 'mastermind_abilities',
+    blocking: phase !== 'day_end' || ability.mandatory,
     sourceId: ability.id,
     ruleId: ability.ruleId,
     characterId: ability.characterId,
@@ -70,7 +70,7 @@ export function buildRuntimeInteractions(
     targetSlots: ability.targetSlots,
   })));
 
-  if (G.v1.goodwillInteraction.phase !== 'idle') {
+  if (phase !== 'day_end' && G.v1.goodwillInteraction.phase !== 'idle') {
     const currentDeclaration = G.v1.goodwillInteraction.currentDeclaration;
     interactions.push({
       id: `goodwill:${G.v1.goodwillInteraction.phase}`,

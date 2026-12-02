@@ -37,6 +37,14 @@ describe('getAdvanceButtonState', () => {
     });
   });
 
+  it.each([false, true])('uses the same NEXT for a night with optional work (%s)', hasPendingAbilitiesForPhase => {
+    expect(getAdvanceButtonState({
+      isMyPlanPhase: false, isReady: false, isManualPhase: true, isMastermind: true, isLeader: false,
+      phase: 'day_end', hasPendingAbilitiesForPhase, hasMandatoryPendingAbilities: false,
+      hasBlockingRuntimeInteraction: false,
+    })).toEqual({ canAdvance: true, action: 'advancePhase', theme: 'manual-next' });
+  });
+
   it('keeps regular manual phases advanceable with the red-outline NEXT state', () => {
     expect(getAdvanceButtonState({
       isMyPlanPhase: false,

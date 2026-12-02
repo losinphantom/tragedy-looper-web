@@ -287,7 +287,7 @@ export const HandArea: React.FC<HandAreaProps> = ({
   canPlayCards, cardsRemaining, maxCards, myPlayedCount,
   isManualPhase, isMastermind, phase, playerID, playedCards, readyPlayers,
   leaderMode, leaderTurnOrder, leaderTurnIndex,
-  isLeader, goodwillInteractionPhase, hasLoopResultPanel,
+  isLeader, goodwillInteractionPhase, hasLoopResultPanel, hasBlockingRuntimeInteraction,
   hasPendingAbilitiesForPhase, hasMandatoryPendingAbilities,
   moves,
   onPreviewCard,
@@ -333,6 +333,7 @@ export const HandArea: React.FC<HandAreaProps> = ({
     hasMandatoryPendingAbilities,
     goodwillInteractionPhase,
     hasLoopResultPanel,
+    hasBlockingRuntimeInteraction,
   });
   const canAdvance = advanceButtonState.canAdvance;
 

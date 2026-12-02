@@ -435,7 +435,9 @@ function hasPendingPhaseCheckpointWork(
   const hasPendingGoodwillInteraction = !!G.v1.goodwillInteraction
     && G.v1.goodwillInteraction.phase !== 'idle'
     && G.v1.goodwillInteraction.phase !== 'done';
-  const hasPendingMastermindAbilities = (G.v1.pendingAbilities?.length || 0) > 0;
+  const hasPendingMastermindAbilities = G.v1.pendingAbilities.some(ability =>
+    phase !== 'day_end' || ability.mandatory || !canResolvePendingAbilityAtPhase(G, ability, phase),
+  );
   const hasPendingIncidentInteractions = hasPendingIncidentResolutionInteractions(G);
 
   return hasPendingButterflyChoiceInteraction(G)
@@ -597,6 +599,14 @@ const advancePhase: Move<TragedyGameState> = ({ G, ctx, events, playerID }) => {
 
   if (hasPendingPhaseCheckpointWork(G, phase)) {
     return INVALID_MOVE;
+  }
+
+  // Ending the night also passes every still-optional night choice.
+  // Both nights (with or without choices) use the same multiplayer action.
+  if (phase === 'day_end') {
+    G.v1.pendingAbilities = [];
+    G.v1.abilityPhase = 'done';
+    clearPendingAbilityInteractions(G);
   }
 
   // ── 出牌阶段：必须出满牌 ──
@@ -2255,7 +2265,7 @@ const skipAbility: Move<TragedyGameState> = (
   { G, ctx, playerID },
   ruleId: string,
 ) => {
-  if (playerID !== '0') return INVALID_MOVE;
+  if (playerID !== '0' || ctx.phase === 'day_end') return INVALID_MOVE;
 
   const idx = G.v1.pendingAbilities.findIndex(a => a.id === ruleId);
   if (idx === -1) return INVALID_MOVE;
@@ -2309,7 +2319,7 @@ const skipAbility: Move<TragedyGameState> = (
 const finishAbilities: Move<TragedyGameState> = (
   { G, ctx, playerID },
 ) => {
-  if (playerID !== '0') return INVALID_MOVE;
+  if (playerID !== '0' || ctx.phase === 'day_end') return INVALID_MOVE;
   if (G.v1.pendingAbilities.length === 0) return INVALID_MOVE;
   if (
     G.v1.pendingAbilities.some(ability => !canResolvePendingAbilityAtPhase(G, ability, ctx.phase || ''))
@@ -2323,13 +2333,9 @@ const finishAbilities: Move<TragedyGameState> = (
 
   // 清空所有剩余可选能力
   G.v1.pendingAbilities = [];
-  if (ctx.phase === 'mastermind_abilities' || ctx.phase === 'day_end') {
+  if (ctx.phase === 'mastermind_abilities') {
     G.v1.abilityPhase = 'done';
-    if (ctx.phase === 'mastermind_abilities') {
-      clearPendingInteractions(G);
-      return;
-    }
-    clearPendingAbilityInteractions(G);
+    clearPendingInteractions(G);
     return;
   }
   clearPendingAbilityInteractions(G);

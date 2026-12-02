@@ -414,6 +414,7 @@ export const InfoSidebar: React.FC<InfoSidebarProps> = ({
               cast={G.scriptSecret.cast}
               abilityEntries={abilityPanel.entries}
               hasMandatoryPending={hasMandatoryPending}
+              passWithNext={phase === 'day_end'}
               abilityMoves={abilityMoves}
             />
 

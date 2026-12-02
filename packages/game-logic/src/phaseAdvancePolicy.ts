@@ -99,7 +99,7 @@ export function getManualPhaseAdvanceDecision(
     if (input.hasMandatoryPendingAbilities) return disabledAdvanceDecision();
     return {
       canAdvance: true,
-      action: 'finishAbilities',
+      action: phase === 'day_end' ? 'advancePhase' : 'finishAbilities',
       theme: 'manual-next',
     };
   }

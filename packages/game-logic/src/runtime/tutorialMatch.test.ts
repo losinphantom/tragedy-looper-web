@@ -57,11 +57,13 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
           if (nightChoice) {
             expect(nightChoice.mandatory).toBe(false);
             if (pass) {
-              mm.skipAbility(nightChoice.id);
-              expect(state().G.v1.characters.girl_student.alive).toBe(true);
-              expect(state().ctx.phase).toBe('day_end');
+              const logBefore = protagonist.getState()!.log.length;
               passedNightChoices++;
               mm.advancePhase();
+              expect(state().G.v1.characters.girl_student.alive).toBe(true);
+              expect(protagonist.getState()!.log.slice(logBefore)
+                .filter(entry => entry.action.type === 'MAKE_MOVE').map(entry => entry.action.payload.type))
+                .toEqual(['advancePhase']);
               break;
             }
             expect(G.day).toBe(attack === 'key_person' ? 1 : 3);
@@ -76,8 +78,7 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
             nightLosses++;
             break;
           }
-          if (G.v1.pendingAbilities.length) mm.finishAbilities();
-          else mm.advancePhase();
+          mm.advancePhase();
           break;
         }
         case 'mastermind_abilities':

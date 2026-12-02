@@ -272,6 +272,12 @@ function recordInteractionFacts(
   nextActiveInteractionId: string | null,
   sourceId: string,
 ): void {
+  // Availability of a private night choice is transient. Recording queue
+  // bookkeeping would leave sequence gaps in the opponent's public history.
+  const isJournaled = (interaction: RuntimeInteraction) =>
+    !(interaction.kind === 'mastermind_ability' && interaction.phase === 'day_end' && !interaction.mandatory);
+  previousInteractions = previousInteractions.filter(isJournaled);
+  nextInteractions = nextInteractions.filter(isJournaled);
   const previousMap = new Map(previousInteractions.map(interaction => [interaction.id, interaction]));
   const nextMap = new Map(nextInteractions.map(interaction => [interaction.id, interaction]));
   const facts: Parameters<typeof appendProjectedTimelineFacts>[1] = [

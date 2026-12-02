@@ -6395,7 +6395,7 @@ describe('script playability gate', () => {
     expect(events.endPhase).not.toHaveBeenCalled();
   });
 
-  it('only removes mastermind ability interactions when finishing cross-phase optional abilities', () => {
+  it('keeps optional night abilities until any unrelated blocking choice is resolved', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.v1.pendingAbilities = [{
       id: 'ahr_pied_piper_day_end_kill:piper',
@@ -6411,7 +6411,7 @@ describe('script playability gate', () => {
         kind: 'mastermind_ability',
         actorSeat: '0',
         phase: 'day_end',
-        blocking: true,
+        blocking: false,
         sourceId: 'ahr_pied_piper_day_end_kill:piper',
         ruleId: 'ahr_pied_piper_day_end_kill',
         characterId: 'piper',
@@ -6435,19 +6435,20 @@ describe('script playability gate', () => {
     G.v1.activeInteractionId = 'ability:ahr_pied_piper_day_end_kill:piper';
 
     const events = { endPhase: vi.fn(), setPhase: vi.fn() };
-    const result = (moves.finishAbilities as any)(
+    const result = (moves.advancePhase as any)(
       { G, ctx: { phase: 'day_end' }, events, playerID: '0' },
     );
 
-    expect(result).toBeUndefined();
-    expect(G.v1.pendingAbilities).toEqual([]);
+    expect(result).toBe(INVALID_MOVE);
+    expect(G.v1.pendingAbilities).toHaveLength(1);
     expect(G.v1.pendingInteractions).toEqual([
+      expect.objectContaining({ kind: 'mastermind_ability' }),
       expect.objectContaining({ kind: 'butterfly_choice' }),
     ]);
     expect(events.endPhase).not.toHaveBeenCalled();
   });
 
-  it('keeps day_end open after the explicit queue is resolved', () => {
+  it('passes optional night choices and advances through the normal move', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.v1.pendingAbilities = [{
       id: 'ahr_pied_piper_day_end_kill:piper',
@@ -6464,7 +6465,7 @@ describe('script playability gate', () => {
       kind: 'mastermind_ability',
       actorSeat: '0',
       phase: 'day_end',
-      blocking: true,
+      blocking: false,
       sourceId: 'ahr_pied_piper_day_end_kill:piper',
       ruleId: 'ahr_pied_piper_day_end_kill',
       characterId: 'piper',
@@ -6475,7 +6476,7 @@ describe('script playability gate', () => {
     G.v1.activeInteractionId = 'ability:ahr_pied_piper_day_end_kill:piper';
 
     const events = { endPhase: vi.fn(), setPhase: vi.fn() };
-    const result = (moves.finishAbilities as any)(
+    const result = (moves.advancePhase as any)(
       { G, ctx: { phase: 'day_end' }, events, playerID: '0' },
     );
 
@@ -6483,7 +6484,7 @@ describe('script playability gate', () => {
     expect(G.v1.pendingAbilities).toEqual([]);
     expect(G.v1.pendingInteractions).toEqual([]);
     expect(G.v1.abilityPhase).toBe('done');
-    expect(events.endPhase).not.toHaveBeenCalled();
+    expect(events.endPhase).toHaveBeenCalledOnce();
   });
 
   it('rejects advancePhase during setup phases that require dedicated moves', () => {

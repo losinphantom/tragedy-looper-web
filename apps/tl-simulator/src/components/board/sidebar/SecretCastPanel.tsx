@@ -24,6 +24,7 @@ type SecretCastPanelProps = {
   cast: Array<{ characterId: string; roleId?: string | null }>;
   abilityEntries: AbilityPanelEntryViewModel[];
   hasMandatoryPending: boolean;
+  passWithNext?: boolean;
   abilityMoves: {
     confirmAbility: (abilityId: string, targets: Record<string, string>) => void;
     skipAbility: (abilityId: string) => void;
@@ -34,6 +35,7 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
   cast,
   abilityEntries,
   hasMandatoryPending,
+  passWithNext = false,
   abilityMoves,
 }) => {
   const [expandedCastId, setExpandedCastId] = useState<string | null>(null);
@@ -59,6 +61,9 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
         <span className="h-2.5 w-1 rounded-full bg-fuchsia-500"></span>
         暗中角色 (Cast)
       </h3>
+      {passWithNext && abilityEntries.some(entry => !entry.mandatory) && (
+        <p className="mb-2 text-[10px] text-slate-400">直接进入下一阶段即可放弃其余可选能力。</p>
+      )}
       <div className="space-y-1">
         {globalAbilities.length > 0 && (
           <div className="mb-2 rounded border border-amber-600/40 bg-amber-950/20 p-2">
@@ -146,7 +151,7 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
                       >
                         ✓ 确认
                       </button>
-                      {!ability.mandatory && (
+                      {!ability.mandatory && !passWithNext && (
                         <button
                           disabled={isDisabled}
                           onClick={() => abilityMoves.skipAbility(ability.id)}
@@ -325,7 +330,7 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
                               >
                                 ✓ 确认
                               </button>
-                              {!ability.mandatory && (
+                              {!ability.mandatory && !passWithNext && (
                                 <button
                                   disabled={isDisabled}
                                   onClick={() => abilityMoves.skipAbility(ability.id)}
