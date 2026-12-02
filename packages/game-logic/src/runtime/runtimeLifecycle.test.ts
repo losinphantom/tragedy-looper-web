@@ -379,7 +379,7 @@ describe('shared runtime compatibility layer', () => {
     expect((protagonistView.v1 as any).abilityPhase).toBe('idle');
   });
 
-  it('keeps public incident targeting metadata available for board highlights without leaking culprit identity', () => {
+  it('keeps the waiting state public and target choices private', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.v1.pendingInteractions = [{
       id: 'incident:1_faraway_murder',
@@ -412,13 +412,7 @@ describe('shared runtime compatibility layer', () => {
         sourceId: undefined,
         culpritId: '',
         description: '事件裁定处理中',
-        targetSlots: [{
-          slotId: 'target',
-          label: '目标',
-          kind: 'character_or_location',
-          eligibleCharacterIds: ['doctor'],
-          eligibleLocationIds: ['school'],
-        }],
+        targetSlots: [],
       }),
     ]);
     expect((protagonistView.v1 as any).activeInteractionId).toBe('incident:1_faraway_murder');
@@ -482,12 +476,7 @@ describe('shared runtime compatibility layer', () => {
         kind: 'incident_resolution',
         culpritId: '',
         description: '事件裁定处理中',
-        targetSlots: [{
-          slotId: 'target',
-          label: '目标',
-          kind: 'character',
-          eligibleCharacterIds: ['doctor'],
-        }],
+        targetSlots: [],
       }),
     ]);
     expect((protagonistView.v1 as any).activeInteractionId).toBe('incident:1_murder');
@@ -791,13 +780,13 @@ describe('shared runtime compatibility layer', () => {
     expect(events.endPhase).not.toHaveBeenCalled();
   });
 
-  it('keeps hidden trigger reasons out of public incident logs during auto resolve', () => {
+  it.each([true, false])('keeps hidden trigger reasons out of public incident logs during auto resolve (culprit alive: %s)', (alive) => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.day = 1;
     G.scriptOpen = { tragedySetId: 'mystery_circle' } as any;
     G.v1.settings.autoResolve = true;
     G.v1.characters = {
-      culprit: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
+      culprit: { locationId: 'city', alive, tokens: createEmptyTokenBag() },
     };
     G.v1.hiddenRoles = {
       culprit: 'detective',
@@ -807,15 +796,15 @@ describe('shared runtime compatibility layer', () => {
 
     autoResolveIncidents(G);
 
-    expect(G.publicLog).toContain('📋 事件未发生（条件未满足）');
-    expect(G.publicLog.some(line => line.includes('侦探'))).toBe(false);
+    expect(G.publicLog).toContain('📋 事件未发生');
+    expect(G.fullLog.some(line => line.includes(alive ? '侦探' : '当事人不在场'))).toBe(true);
   });
 
-  it('keeps hidden trigger reasons out of public incident logs during manual resolve', () => {
+  it.each([true, false])('keeps hidden trigger reasons out of public incident logs during manual resolve (culprit alive: %s)', (alive) => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.scriptOpen = { tragedySetId: 'mystery_circle' } as any;
     G.v1.characters = {
-      culprit: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
+      culprit: { locationId: 'city', alive, tokens: createEmptyTokenBag() },
     };
     G.v1.hiddenRoles = {
       culprit: 'detective',
@@ -842,10 +831,15 @@ describe('shared runtime compatibility layer', () => {
     );
 
     expect(result).toBeUndefined();
-    expect(G.publicLog).toContain('📋 事件未发生（条件未满足）');
-    expect(G.publicLog.some(line => line.includes('侦探'))).toBe(false);
+    expect(G.publicLog).toContain('📋 事件未发生');
+    expect(G.fullLog.some(line => line.includes(alive ? '侦探' : '当事人不在场'))).toBe(true);
 
-    const incidentEvent = [...G.v1.eventLogs].reverse().find(event => event.type === 'incident');
+    const protagonistView: TragedyGameState = TragedyLooper.playerView!({ G, ctx: {} as any, playerID: '1' });
+    const incidentFacts = protagonistView.v1.timeline.facts.filter(fact => fact.type === 'incident_resolved');
+    expect(incidentFacts).toHaveLength(1);
+    expect(incidentFacts[0].actor?.characterId).toBeUndefined();
+    expect(incidentFacts[0].payload).toMatchObject({ summary: '📋 事件未发生' });
+    const incidentEvent = [...protagonistView.v1.eventLogs].reverse().find(event => event.type === 'incident');
     expect(incidentEvent).toBeTruthy();
     expect((incidentEvent?.payload as any).outcome).toBe('not_triggered');
     expect((incidentEvent?.payload as any).characterId).toBeUndefined();

@@ -10,26 +10,20 @@ import { resolveTimingWindow, type TimingResolution } from '../ruleEngine';
 import { applyIncidentExDelta } from '../rules/incidentEx';
 import { getEffectiveRoleId } from '../rules/ahrEffectiveRoles';
 import { runModuleIncidentTriggerHooks } from '../rules/moduleIncident';
-import { getToken } from '../utils/tokenHelpers';
 import {
+  getCrowdIncidentTriggerStatus,
   getIncidentLocationId,
   getIncidentTriggerThreshold,
   getIncidentTriggerValue,
 } from '../runtime/incidents';
-import { findIncidentById, CHARACTERS } from '@tragedy/domain';
+import { CHARACTERS } from '@tragedy/domain';
 
 export interface IncidentTriggerStatus {
   shouldTrigger: boolean;
   reason: string;
 }
 
-function toPublicIncidentFailureMessage(reason: string): string {
-  if (reason === '当事人不在场') {
-    return '📋 事件未发生（当事人不在场）';
-  }
-
-  return '📋 事件未发生（条件未满足）';
-}
+export const PUBLIC_INCIDENT_NOT_TRIGGERED = '📋 事件未发生';
 
 function hasLoopUsageFlag(G: TragedyGameState, key: string): boolean {
   return !!G.v1.loopState?.abilityUsage?.[key]?.usedThisLoop;
@@ -58,6 +52,9 @@ export function getIncidentTriggerStatus(
   incidentId: string,
   culpritId: string,
 ): IncidentTriggerStatus {
+  const crowd = getCrowdIncidentTriggerStatus(G, incidentId);
+  if (crowd) return crowd;
+
   const culprit = G.v1.characters[culpritId];
   if (!culprit || !culprit.alive) {
     return { shouldTrigger: false, reason: '当事人不在场' };
@@ -163,59 +160,10 @@ export function autoResolveIncidents(G: TragedyGameState): TimingResolution {
     const key = `${day}_${inc.incidentId}`;
     const culpritId = (G.v1.incidentCulprits as Record<string, string>)?.[key] ?? '';
 
-    // ── 群众事件判定 ──
-    // 群众事件无当事人角色（culpritId 为空），触发条件为全场尸体数≥必要尸体数
-    const incidentDef = findIncidentById(inc.incidentId);
-    if (incidentDef?.isCrowdIncident) {
-      // 有效尸体数 = 角色尸体 + 牺牲者密谋（版图密谋视作尸体）
-      let corpseCount = Object.values(G.v1.characters).filter(c => !c.alive).length;
-      const hasSacrificesRule = (G.v1.activeRuleDefinitions || []).some(
-        r => r.ruleId === 'the_sacrifices_intrigue_is_corpse'
-      );
-      if (hasSacrificesRule) {
-        for (const loc of Object.values(G.v1.locations)) {
-          corpseCount += getToken(loc, 'intrigue');
-        }
-      }
-      const required = incidentDef.requiredCorpses ?? 0;
-      if (corpseCount < required) {
-        G.fullLog.push(`⏭️ 群众事件 ${inc.incidentId} 未触发：尸体数 ${corpseCount} < 必要尸体数 ${required}`);
-        G.publicLog.push(`📋 事件未发生（尸体数不足）`);
-        continue;
-      }
-      // 群众事件触发
-      G.publicLog.push(`⚡ 群众事件发生！`);
-      G.fullLog.push(`⚡ 群众事件 ${inc.incidentId} 触发（尸体数 ${corpseCount} ≥ ${required}）`);
-      applyIncidentExDelta(G, inc.incidentId, '');
-      if (!G.v1.loopState.triggeredIncidents.includes(day)) {
-        G.v1.loopState.triggeredIncidents.push(day);
-      }
-      G.v1.loopState.incidentHistory.push({
-        loop: G.loopIndex ?? 0,
-        day,
-        incidentId: inc.incidentId,
-        culpritId: '',
-        wasImmune: false,
-      });
-      const result = resolveTimingWindow(G, 'incident_resolve', {
-        day,
-        incidentId: inc.incidentId,
-        culpritId: '',
-      });
-      aggregated.executed.push(...result.executed);
-      aggregated.pendingInputs.push(...result.pendingInputs);
-      if (result.lossTriggered || G.v1.protagonistKilled) {
-        aggregated.lossTriggered = true;
-        break;
-      }
-      continue;
-    }
-
-
     const triggerStatus = getIncidentTriggerStatus(G, day, inc.incidentId, culpritId);
     if (!triggerStatus.shouldTrigger) {
       G.fullLog.push(`⏭️ 事件 ${inc.incidentId} 未触发：${triggerStatus.reason}`);
-      G.publicLog.push(toPublicIncidentFailureMessage(triggerStatus.reason));
+      G.publicLog.push(PUBLIC_INCIDENT_NOT_TRIGGERED);
       continue;
     }
 

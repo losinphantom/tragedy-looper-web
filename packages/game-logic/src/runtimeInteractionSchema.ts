@@ -77,7 +77,7 @@ export const IncidentResolutionInteractionSchema = RuntimeInteractionBaseSchema.
   phase: z.literal('incidents'),
   day: z.number().int().nonnegative(),
   incidentId: z.string().min(1),
-  culpritId: z.string().min(1),
+  culpritId: z.string(), // Crowd incidents have no culprit.
   targetSlots: z.array(TargetSlotSchema),
 });
 

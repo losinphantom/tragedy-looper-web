@@ -497,16 +497,18 @@ describe('phases — onBegin hooks', () => {
   // ── incidents ──────────────────────────────────────────────────────
 
   describe('incidents', () => {
-    it('logs no incidents when no scheduled events match today', () => {
+    it.each([true, false])('skips an empty public incident schedule only in automatic mode (%s)', (autoResolve) => {
       const G = createGame();
       setupBasicGame(G);
       G.day = 5;
+      G.v1.settings.autoResolve = autoResolve;
       G.v1.scheduledIncidents = [{ day: 3, incidentId: 'murder' }];
 
       const events = { endPhase: vi.fn(), setPhase: vi.fn() };
       (phases.incidents.onBegin as any)({ G, events });
 
       expect(G.publicLog.some(line => line.includes('今日无事件'))).toBe(true);
+      expect(events.endPhase).toHaveBeenCalledTimes(autoResolve ? 1 : 0);
     });
 
     it('builds incident interactions in manual mode', () => {

@@ -32,7 +32,7 @@ import {
   getScriptRuntimeCapability,
 } from './scriptLoader';
 import { setActiveRules, getProcessor, resolveTimingWindow } from './ruleEngine';
-import { getIncidentTriggerStatus } from './engine/autoResolve';
+import { getIncidentTriggerStatus, PUBLIC_INCIDENT_NOT_TRIGGERED } from './engine/autoResolve';
 import {
   getGoodwillTrait,
   isImmuneToRejection,
@@ -2483,14 +2483,6 @@ function validateSelectedTargetSlots(
   return true;
 }
 
-function toPublicIncidentFailureMessage(reason: string): string {
-  if (reason === '当事人不在场') {
-    return '📋 事件未发生（当事人不在场）';
-  }
-
-  return '📋 事件未发生（条件未满足）';
-}
-
 function formatGoodwillSelectionDetail(
   targetSlots: TargetSlot[],
   selectedTargets?: Record<string, string>,
@@ -2629,7 +2621,6 @@ function buildIncidentAnnouncementPayloads(
   incident: { incidentId: string; culpritId: string; targetSlots?: TargetSlot[] },
   triggered: boolean,
   selectedTargets?: Record<string, string>,
-  failureReason?: string,
 ): Array<Record<string, unknown>> {
   const basePayload = {
     incidentName: getLocalizedTerm(incident.incidentId),
@@ -2637,7 +2628,7 @@ function buildIncidentAnnouncementPayloads(
     outcome: triggered ? 'triggered' : 'not_triggered',
     description: triggered
       ? `${getLocalizedTerm(incident.incidentId)} 已发生。`
-      : toPublicIncidentFailureMessage(failureReason || ''),
+      : PUBLIC_INCIDENT_NOT_TRIGGERED,
   };
 
   if (!triggered) {
@@ -2712,9 +2703,8 @@ function buildIncidentAnnouncementEventLogs(
   incident: { incidentId: string; culpritId: string; targetSlots?: TargetSlot[] },
   triggered: boolean,
   selectedTargets?: Record<string, string>,
-  failureReason?: string,
 ): Array<{ type: 'incident'; payload: TimelineJsonValue }> {
-  return buildIncidentAnnouncementPayloads(G, incident, triggered, selectedTargets, failureReason).map(payload => ({
+  return buildIncidentAnnouncementPayloads(G, incident, triggered, selectedTargets).map(payload => ({
     type: 'incident',
     payload: toTimelineJsonValue(payload),
   }));
@@ -3213,7 +3203,6 @@ const resolveIncident: Move<TragedyGameState> = (
         actor: {
           role: 'mastermind',
           seatId: '0',
-          characterId: incident.culpritId,
         },
         visibility: createPublicTimelineVisibility(),
         payload: {
@@ -3244,7 +3233,7 @@ const resolveIncident: Move<TragedyGameState> = (
         actor: {
           role: 'mastermind',
           seatId: '0',
-          characterId: incident.culpritId,
+          characterId: incident.culpritId || undefined,
         },
         visibility: createMastermindTimelineVisibility(),
         payload: {
@@ -3333,7 +3322,6 @@ const resolveIncident: Move<TragedyGameState> = (
       actor: {
         role: 'mastermind',
         seatId: '0',
-        characterId: incident.culpritId,
       },
       visibility: createPublicTimelineVisibility(),
       payload: {
@@ -3370,23 +3358,21 @@ const resolveIncident: Move<TragedyGameState> = (
       actor: {
         role: 'mastermind',
         seatId: '0',
-        characterId: incident.culpritId,
       },
       visibility: createPublicTimelineVisibility(),
       payload: {
         family: 'resolution',
         type: 'incident_resolved',
         outcome: 'incident_not_triggered',
-        summary: toPublicIncidentFailureMessage(triggerStatus.reason),
+        summary: PUBLIC_INCIDENT_NOT_TRIGGERED,
         changes: [],
         metadata: buildTimelineCompatibilityMetadata({
-          publicLog: [toPublicIncidentFailureMessage(triggerStatus.reason)],
+          publicLog: [PUBLIC_INCIDENT_NOT_TRIGGERED],
           eventLogs: buildIncidentAnnouncementEventLogs(
             G,
             incident,
             false,
             usedSelections,
-            triggerStatus.reason,
           ),
         }),
       },
@@ -3407,7 +3393,7 @@ const resolveIncident: Move<TragedyGameState> = (
       actor: {
         role: 'mastermind',
         seatId: '0',
-        characterId: incident.culpritId,
+        characterId: incident.culpritId || undefined,
       },
       visibility: createMastermindTimelineVisibility(),
       payload: {

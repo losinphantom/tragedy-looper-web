@@ -77,7 +77,8 @@ describe('runtime pendingInteractions compatibility layer', () => {
         culpritId: '',
       }),
     );
-    expect((((protagonistView.v1 as any).pendingInteractions || [])[0]?.targetSlots || [])).toEqual([
+    expect(protagonistView.v1.pendingInteractions[0]).toHaveProperty('targetSlots', []);
+    expect(mastermindView.v1.pendingInteractions[0]).toHaveProperty('targetSlots', [
       expect.objectContaining({
         slotId: 'target',
         kind: 'character',

@@ -1,4 +1,4 @@
-import { CHARACTERS } from '@tragedy/domain';
+import { CHARACTERS, findIncidentById } from '@tragedy/domain';
 
 import { ALL_LOCATIONS, getMovementDestination, type LocationId } from '../data/boardGraph';
 import type { TargetSlot, TragedyGameState } from '../game';
@@ -6,6 +6,23 @@ import { getToken } from '../utils/tokenHelpers';
 import { getEffectiveGoodwill } from '../utils/effectiveValues';
 import { getIncidentTriggerEmotionValue } from '../rules/ahrTokenSemantics';
 import { getEffectiveRoleId } from '../rules/ahrEffectiveRoles';
+
+export function getCrowdIncidentTriggerStatus(G: TragedyGameState, incidentId: string) {
+  const incident = findIncidentById(incidentId);
+  if (!incident?.isCrowdIncident) return null;
+
+  let corpseCount = Object.values(G.v1.characters).filter(character => !character.alive).length;
+  if (hasActiveRule(G, 'the_sacrifices_intrigue_is_corpse')) {
+    for (const location of Object.values(G.v1.locations)) {
+      corpseCount += getToken(location, 'intrigue');
+    }
+  }
+  const required = incident.requiredCorpses ?? 0;
+  return {
+    shouldTrigger: corpseCount >= required,
+    reason: `尸体数 ${corpseCount}/${required}`,
+  };
+}
 
 function hasActiveRule(
   G: TragedyGameState,

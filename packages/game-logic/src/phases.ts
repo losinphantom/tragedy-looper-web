@@ -311,8 +311,10 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
   // 交互模式：剧作家手动裁定每个事件（触发/不触发 + 目标选择）
   incidents: {
     turn: allPlayersActive,
-    onBegin: ({ G }) => {
-      beginIncidentsPhase(G);
+    onBegin: ({ G, events }) => {
+      const hasScheduledIncidents = beginIncidentsPhase(G);
+      // The public schedule, not hidden trigger conditions, controls phase advancement.
+      if (G.v1.settings.autoResolve && !hasScheduledIncidents) events.endPhase();
     },
     next: ({ G }) => G.v1.loopLost ? 'loop_end_check' : 'day_end',
   },

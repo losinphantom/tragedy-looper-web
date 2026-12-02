@@ -268,7 +268,7 @@ export function beginGoodwillWindowPhase(G: TragedyGameState): void {
   );
 }
 
-export function beginIncidentsPhase(G: TragedyGameState): void {
+export function beginIncidentsPhase(G: TragedyGameState): boolean {
   const flowId = startTimelineFlow(G);
   clearPendingInteractions(G);
   const todayIncidents = G.v1.scheduledIncidents.filter((incident) => incident.day === G.day);
@@ -277,7 +277,7 @@ export function beginIncidentsPhase(G: TragedyGameState): void {
     appendPhaseBoundaryFact(G, flowId, '今日无事件', {
       publicLog: ['今日无事件'],
     }, 'incidents-empty');
-    return;
+    return false;
   }
 
   appendPhaseBoundaryFact(G, flowId, `⚠️ 事件阶段 — 检查 ${todayIncidents.length} 个预定事件`, {
@@ -306,6 +306,7 @@ export function beginIncidentsPhase(G: TragedyGameState): void {
 
   const incidentInteractions = buildIncidentResolutionInteractions(G);
   replacePendingInteractions(G, incidentInteractions);
+  return true;
 }
 
 export function beginLoopEndCheckPhase(G: TragedyGameState): void {

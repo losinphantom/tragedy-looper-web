@@ -1,8 +1,6 @@
 import type { RuntimeInteraction, TragedyGameState } from '../game';
-import { buildIncidentTargetSlots } from './incidents';
+import { buildIncidentTargetSlots, getCrowdIncidentTriggerStatus } from './incidents';
 import { buildIncidentInstanceKey } from '../scriptLoader';
-import { findIncidentById } from '@tragedy/domain';
-import { getToken } from '../utils/tokenHelpers';
 import { ALL_LOCATIONS } from '../data/boardGraph';
 
 export function buildIncidentResolutionInteractions(
@@ -19,20 +17,8 @@ export function buildIncidentResolutionInteractions(
     const culpritKey = buildIncidentInstanceKey(G.day, incident.incidentId, occurrenceIndex);
     const culpritId = G.v1.incidentCulprits[culpritKey] || '';
 
-    // ── 群众事件特殊处理 ──
-    const incidentDef = findIncidentById(incident.incidentId);
-    if (incidentDef?.isCrowdIncident) {
-      let corpseCount = Object.values(G.v1.characters).filter(c => !c.alive).length;
-      const hasSacrificesRule = (G.v1.activeRuleDefinitions || []).some(
-        r => r.ruleId === 'the_sacrifices_intrigue_is_corpse'
-      );
-      if (hasSacrificesRule) {
-        for (const loc of Object.values(G.v1.locations)) {
-          corpseCount += getToken(loc, 'intrigue');
-        }
-      }
-      const required = incidentDef.requiredCorpses ?? 0;
-      const canTrigger = corpseCount >= required;
+    const crowd = getCrowdIncidentTriggerStatus(G, incident.incidentId);
+    if (crowd) {
       return {
         id: `incident:${culpritKey}`,
         kind: 'incident_resolution' as const,
@@ -43,7 +29,7 @@ export function buildIncidentResolutionInteractions(
         day: G.day,
         incidentId: incident.incidentId,
         culpritId: '',
-        description: `群众事件裁定：${incident.incidentId}（尸体${corpseCount}/${required}${canTrigger ? ' ✅ 可触发' : ' ❌ 不足'}）`,
+        description: `群众事件裁定：${incident.incidentId}（${crowd.reason}${crowd.shouldTrigger ? ' ✅ 可触发' : ' ❌ 不足'}）`,
         targetSlots: buildCrowdIncidentTargetSlots(G, incident.incidentId),
       };
     }

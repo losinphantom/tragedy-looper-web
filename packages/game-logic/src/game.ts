@@ -557,6 +557,7 @@ function filterForPlayer(
         actorSeat: '0',
         sourceId: undefined,
         culpritId: '',
+        targetSlots: [],
         description: '事件裁定处理中',
       };
     }
