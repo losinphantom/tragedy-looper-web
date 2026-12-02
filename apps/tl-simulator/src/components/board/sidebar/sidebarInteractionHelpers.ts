@@ -74,13 +74,25 @@ export function buildSidebarSlotOptions(slot: SidebarTargetSlot): SidebarSlotOpt
   ];
 }
 
+export function buildIncidentSidebarSlotOptions(
+  incidentId: string,
+  slot: SidebarTargetSlot,
+  selections: Record<string, string> = {},
+): SidebarSlotOption[] {
+  const options = buildSidebarSlotOptions(slot);
+  if (incidentId !== 'increasing_unease') return options;
+  if (slot.slotId === 'intrigueTarget') return options.filter(option => option.id !== selections.paranoiaTarget);
+  return options;
+}
+
 export function needsIncidentTargetSelection(
+  incidentId: string,
   slots: SidebarTargetSlot[],
   selections: Record<string, string> = {},
 ): boolean {
   return slots.some(slot => {
-    const options = buildSidebarSlotOptions(slot);
-    return options.length > 0 && !options.some(option => option.id === selections[slot.slotId]);
+    const options = buildIncidentSidebarSlotOptions(incidentId, slot, selections);
+    return buildSidebarSlotOptions(slot).length > 0 && !options.some(option => option.id === selections[slot.slotId]);
   });
 }
 

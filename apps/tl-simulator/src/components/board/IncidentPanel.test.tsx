@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { IncidentPanel } from './IncidentPanel';
+import { buildIncidentSidebarSlotOptions, needsIncidentTargetSelection } from './sidebar/sidebarInteractionHelpers';
 import { IncidentResolutionPanel } from './sidebar/IncidentResolutionPanel';
 import type { IncidentPanelViewModel } from './runtimeInteractionView';
 
@@ -48,4 +49,15 @@ it('still requires picking a victim when there is a legal target', () => {
   for (const markup of renderPanels(['girl_student'])) {
     expect(markup).toMatch(/<button[^>]*\bdisabled=""[^>]*>触发<\/button>/);
   }
+});
+
+it('only offers a different character for the second half of Increasing Unease', () => {
+  const slots = ['paranoiaTarget', 'intrigueTarget'].map(slotId => ({
+    slotId, label: slotId, kind: 'character', eligibleCharacterIds: ['patient', 'doctor'],
+  }));
+  const selections = { paranoiaTarget: 'patient' };
+  expect(buildIncidentSidebarSlotOptions('increasing_unease', slots[1], selections).map(option => option.id))
+    .toEqual(['doctor']);
+  expect(needsIncidentTargetSelection('increasing_unease', slots, { ...selections, intrigueTarget: 'patient' })).toBe(true);
+  expect(needsIncidentTargetSelection('increasing_unease', slots, { ...selections, intrigueTarget: 'doctor' })).toBe(false);
 });

@@ -3,7 +3,7 @@ import { getCharLabel, LOCATION_LABELS_MAP } from '../boardHelpers';
 import { getIncidentLabel } from '@tragedy/domain';
 import type { ButterflyChoicePanelViewModel, IncidentPanelViewModel } from '../runtimeInteractionView';
 import {
-  buildSidebarSlotOptions,
+  buildIncidentSidebarSlotOptions,
   needsIncidentTargetSelection,
   type SidebarInteractionMoves,
   type SidebarTargetSelections,
@@ -67,7 +67,7 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
         <div className="space-y-2">
           {incidentPanel.entries.map((incident) => {
             const interactionId = incident.id;
-            const missingTargets = needsIncidentTargetSelection(incident.targetSlots, incTargets[interactionId]);
+            const missingTargets = needsIncidentTargetSelection(incident.incidentId, incident.targetSlots, incTargets[interactionId]);
             return (
               <div key={interactionId} className="rounded-lg border border-red-800/30 bg-obsidian-900/60 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
@@ -77,7 +77,7 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
                   </div>
                 </div>
                 {incident.targetSlots.map(slot => {
-                  const options = buildSidebarSlotOptions(slot);
+                  const options = buildIncidentSidebarSlotOptions(incident.incidentId, slot, incTargets[interactionId]);
                   return (
                     <div key={`${interactionId}:${slot.slotId}`} className="mt-1.5">
                       <div className="mb-1 text-[9px] font-bold text-red-300/70">{slot.label}</div>

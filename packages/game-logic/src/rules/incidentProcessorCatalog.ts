@@ -19,7 +19,7 @@ import {
   canCharacterMoveBetween,
   lockCharacterMovementOnDay,
 } from '../runtime/movementRestrictions';
-import { getIncidentLocationId, getPossibleBlockadeLocationIds } from '../runtime/incidents';
+import { getIncidentLocationId, getIncreasingUneaseTargets, getPossibleBlockadeLocationIds } from '../runtime/incidents';
 import { recordRevealedRole } from '../revealTracker';
 import { applyCharacterTokenDelta } from './ahrState';
 import { markWorldShiftThisDay } from './ahrWorldShift';
@@ -344,18 +344,13 @@ export const incidentProcessors: RuleProcessor[] = [
     },
     execute(ctx) {
       if (shouldSkipIncidentByImmunity(ctx) || shouldSkipIncidentByRemoval(ctx)) return;
-      const chars = Object.entries(ctx.G.v1.characters)
-        .filter(([id, c]) => c.alive && !isRemovedFromBoard(ctx, id));
-      if (chars.length < 1) return;
-
+      const targets = getIncreasingUneaseTargets(ctx.G);
       const selectedParanoia = ctx.selectedTargets?.paranoiaTarget;
       const selectedIntrigue = ctx.selectedTargets?.intrigueTarget;
-      const idA = selectedParanoia && ctx.G.v1.characters[selectedParanoia]?.alive
-        ? selectedParanoia
-        : chars[0][0];
-      const idB = selectedIntrigue && ctx.G.v1.characters[selectedIntrigue]?.alive && selectedIntrigue !== idA
-        ? selectedIntrigue
-        : chars.find(([id]) => id !== idA)?.[0];
+      const idA = selectedParanoia && targets.includes(selectedParanoia)
+        ? selectedParanoia : targets[0];
+      const idB = selectedIntrigue && targets.includes(selectedIntrigue) && selectedIntrigue !== idA
+        ? selectedIntrigue : targets.find(id => id !== idA);
       if (!idA) return;
       applyCharacterTokenDelta(ctx.G, idA, 'paranoia', 2);
       ctx.G.publicLog.push(`😰 不安扩散：${cn(idA)} +2 不安`);

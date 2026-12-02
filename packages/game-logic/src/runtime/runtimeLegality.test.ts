@@ -470,30 +470,41 @@ describe('runtime legality for incident targeting', () => {
     expect(getToken(G.v1.characters.doctor, 'goodwill')).toBe(2);
   });
 
-  it('applies only the paranoia half of FS increasing_unease when there is one living character', () => {
+  it.each([false, true])('resolves increasing unease through the phase queue with a second target: %s', (hasSecondTarget) => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
+    G.day = 1;
+    G.scriptOpen = { tragedySetId: 'first_steps' } as any;
+    G.v1.scheduledIncidents = [{ day: 1, incidentId: 'increasing_unease' }];
+    G.v1.incidentCulprits = { '1_increasing_unease': 'patient' };
     G.v1.characters = {
-      patient: { locationId: 'hospital', alive: true, tokens: createEmptyTokenBag() },
+      patient: { locationId: 'hospital', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: 8 } },
+      doctor: { locationId: 'school', alive: true, tokens: createEmptyTokenBag() },
     };
+    if (!hasSecondTarget) {
+      G.v1.loopState.abilityUsage.__removed_from_board_doctor = { usedThisLoop: true, usedToday: true };
+    }
 
-    const processor = getProcessor('incident_increasing_unease_effect');
-    expect(processor).toBeTruthy();
+    const events = { endPhase: vi.fn(), setPhase: vi.fn() };
+    (phases.incidents.onBegin as any)({ G, events });
+    const incident = findPendingIncidentInteraction(G, 'increasing_unease');
+    expect(incident.targetSlots[1].eligibleCharacterIds).toEqual(hasSecondTarget ? ['patient', 'doctor'] : []);
 
-    processor!.execute({
-      G,
-      timing: 'incident_resolve',
-      incident: {
-        day: 1,
-        incidentId: 'increasing_unease',
-        culpritId: 'patient',
-      },
-      selectedTargets: {
-        paranoiaTarget: 'patient',
-      },
-    });
+    const resolve = (targets: Record<string, string>) => (moves.resolveIncident as any)(
+      { G, ctx: { phase: 'incidents' }, events, playerID: '0' },
+      incident.sourceId,
+      true,
+      targets,
+    );
+    expect(resolve({ paranoiaTarget: 'patient', intrigueTarget: 'patient' })).toBe(INVALID_MOVE);
+    if (hasSecondTarget) expect(resolve({ paranoiaTarget: 'patient' })).toBe(INVALID_MOVE);
+    expect(resolve(hasSecondTarget
+      ? { paranoiaTarget: 'patient', intrigueTarget: 'doctor' }
+      : { paranoiaTarget: 'patient' })).not.toBe(INVALID_MOVE);
 
-    expect(getToken(G.v1.characters.patient, 'paranoia')).toBe(2);
+    expect(getToken(G.v1.characters.patient, 'paranoia')).toBe(10);
     expect(getToken(G.v1.characters.patient, 'intrigue')).toBe(0);
+    expect(getToken(G.v1.characters.doctor, 'intrigue')).toBe(hasSecondTarget ? 1 : 0);
+    expect(G.v1.pendingInteractions).toEqual([]);
   });
 
   it('includes the culprit in faraway_murder targets when the culprit has enough intrigue', () => {

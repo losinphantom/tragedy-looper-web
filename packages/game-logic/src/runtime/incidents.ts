@@ -154,6 +154,13 @@ export function getIncidentTriggerValue(
   return triggerValue;
 }
 
+export function getIncreasingUneaseTargets(G: TragedyGameState): string[] {
+  return Object.entries(G.v1.characters)
+    .filter(([id, character]) => character.alive
+      && !G.v1.loopState.abilityUsage[`__removed_from_board_${id}`]?.usedThisLoop)
+    .map(([id]) => id);
+}
+
 export function buildIncidentTargetSlots(
   G: TragedyGameState,
   incidentId: string,
@@ -420,25 +427,14 @@ export function buildIncidentTargetSlots(
             .map(([id]) => id),
         },
       ];
-    case 'increasing_unease':
+    case 'increasing_unease': {
+      const eligible = getIncreasingUneaseTargets(G);
       return [
-        {
-          slotId: 'paranoiaTarget',
-          label: '获得不安',
-          kind: 'character',
-          eligibleCharacterIds: Object.entries(G.v1.characters)
-            .filter(([_, c]) => c.alive)
-            .map(([id]) => id),
-        },
-        {
-          slotId: 'intrigueTarget',
-          label: '获得密谋',
-          kind: 'character',
-          eligibleCharacterIds: Object.entries(G.v1.characters)
-            .filter(([_, c]) => c.alive)
-            .map(([id]) => id),
-        },
+        { slotId: 'paranoiaTarget', label: '获得不安', kind: 'character', eligibleCharacterIds: eligible },
+        { slotId: 'intrigueTarget', label: '获得密谋', kind: 'character',
+          eligibleCharacterIds: eligible.length > 1 ? eligible : [] },
       ];
+    }
     case 'light_in_the_gap':
     case 'darkness_of_despair':
       return [{
