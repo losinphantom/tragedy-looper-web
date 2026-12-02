@@ -35,3 +35,15 @@ describe('getPlayedCardRenderUrl', () => {
     }, { forceBack: true })).toBe('/assets/卡背/card_back_主人公橙.png');
   });
 });
+
+it('shows the transferred deck color instead of the player seat color', () => {
+  const withTransferredDeck = {
+    cardTemplateId: 'protagonist_goodwill_plus_2',
+    playedBySeat: '1',
+    playedFromDeck: '3',
+  };
+  expect(getPlayedCardRenderUrl({ ...withTransferredDeck, faceUp: false }))
+    .toContain('主人公蓝');
+  expect(getPlayedCardRenderUrl({ ...withTransferredDeck, faceUp: true }))
+    .toContain('主人公蓝');
+});

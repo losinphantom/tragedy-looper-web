@@ -43,15 +43,15 @@ describe('playerConfig', () => {
     it('2-player: sole protagonist plays 3', () => {
       expect(getMaxCardsForSeat(makeG(2), '1')).toBe(3);
     });
-    it('3-player: captain plays 2, non-captain plays 0', () => {
+    it('3-player: captain plays 2, non-captain plays 1', () => {
       const G = makeG(3, '1');
       expect(getMaxCardsForSeat(G, '1')).toBe(2); // captain
-      expect(getMaxCardsForSeat(G, '2')).toBe(0); // non-captain
+      expect(getMaxCardsForSeat(G, '2')).toBe(1); // non-captain
     });
     it('3-player: captain is seat 2', () => {
       const G = makeG(3, '2');
       expect(getMaxCardsForSeat(G, '2')).toBe(2);
-      expect(getMaxCardsForSeat(G, '1')).toBe(0);
+      expect(getMaxCardsForSeat(G, '1')).toBe(1);
     });
     it('4-player: each plays 1', () => {
       expect(getMaxCardsForSeat(makeG(4), '1')).toBe(1);
@@ -100,6 +100,7 @@ describe('playerConfig', () => {
     });
     it('3-player: captain gets 2', () => {
       expect(getDeckCountForSeat(makeG(3, '1'), '1')).toBe(2);
+      expect(getDeckCountForSeat(makeG(3, '1'), '2')).toBe(1);
     });
     it('4-player: each active protagonist gets 1', () => {
       expect(getDeckCountForSeat(makeG(4), '1')).toBe(1);

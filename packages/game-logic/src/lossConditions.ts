@@ -18,7 +18,6 @@ import {
 } from './timeline/factVisibility';
 import {
   appendProjectedTimelineFact,
-  appendProjectedTimelineFacts,
   buildTimelineCompatibilityMetadata,
 } from './timeline/legacyHistoryProjection';
 import { startTimelineFlow } from './timeline/factWriter';

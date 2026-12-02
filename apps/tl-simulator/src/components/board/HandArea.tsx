@@ -16,6 +16,8 @@ import { cn } from '../../lib/utils';
 
 export interface HandAreaProps {
   myHand: string[];
+  handDeckIds?: string[];
+  spentDeckIds?: string[];
   selectedHandCard: number | null;
   setSelectedHandCard: (idx: number | null) => void;
   canPlayCards: boolean;
@@ -281,7 +283,7 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
 // ── Component ────────────────────────────────────────────────────────────────
 
 export const HandArea: React.FC<HandAreaProps> = ({
-  myHand, selectedHandCard, setSelectedHandCard,
+  myHand, handDeckIds, spentDeckIds, selectedHandCard, setSelectedHandCard,
   canPlayCards, cardsRemaining, maxCards, myPlayedCount,
   isManualPhase, isMastermind, phase, playerID, playedCards, readyPlayers,
   leaderMode, leaderTurnOrder, leaderTurnIndex,
@@ -385,16 +387,17 @@ export const HandArea: React.FC<HandAreaProps> = ({
               {myHand.length > 0 ? (
                 myHand.map((card, idx) => {
                   const isSelected = selectedHandCard === idx;
-                  const isPlayPhase = effectiveCanPlayCards;
+                  const deckId = handDeckIds?.[idx];
+                  const isPlayPhase = effectiveCanPlayCards && (!deckId || !spentDeckIds?.includes(deckId));
                   return (
                     <HandCardButton
-                      key={`${card}_${idx}`}
+                      key={`${deckId}_${card}_${idx}`}
                       idx={idx}
                       cardTemplateId={card}
                       isPlayPhase={isPlayPhase}
                       isSelected={isSelected}
                       isDragging={false}
-                      playerID={playerID}
+                      playerID={deckId ?? playerID}
                       onSelectToggle={() => setSelectedHandCard(isSelected ? null : idx)}
                       onPreviewCard={onPreviewCard}
                     />

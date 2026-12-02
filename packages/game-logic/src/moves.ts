@@ -23,7 +23,7 @@ import { addToken } from './utils/tokenHelpers';
 import { applyCharacterTokenDelta } from './rules/ahrState';
 import { getSeatColor } from './data/cardService';
 import { getLocalizedTerm } from './data/translationService';
-import { getProtagonistSeats, getMaxCardsForSeat, detectPlayerCount } from './playerConfig';
+import { getProtagonistSeats, getMaxCardsForSeat, detectPlayerCount, usesSeparateProtagonistDecks } from './playerConfig';
 import { CHARACTERS, getIncidentById, getRoleById, getScriptById, getTragedySetById } from '@tragedy/domain';
 import {
   loadScript,
@@ -77,7 +77,6 @@ import {
 } from './timeline/factVisibility';
 import {
   appendProjectedTimelineFact,
-  appendProjectedTimelineFacts,
   buildTimelineCompatibilityMetadata,
 } from './timeline/legacyHistoryProjection';
 import { startTimelineFlow } from './timeline/factWriter';
@@ -118,7 +117,6 @@ const CONSOLE_PHASES = [
   'match_end',
 ] as const;
 
-const uid = () => Math.random().toString(36).slice(2, 11);
 const LOBBY_PROTAGONIST_SEATS = ['1', '2', '3'] as const;
 
 function deepClone<T>(value: T): T {
@@ -612,7 +610,7 @@ const advancePhase: Move<TragedyGameState> = ({ G, ctx, events, playerID }) => {
     if (!isMastermind) {
       const myPlayed = G.v1.playedCards.filter(c => c.playedBySeat === playerID).length;
       const requiredCards = getMaxCardsForSeat(G, playerID);
-      if (myPlayed < requiredCards) return INVALID_MOVE;
+      if (requiredCards === 0 || myPlayed < requiredCards) return INVALID_MOVE;
 
       if (G.v1.settings.leaderMode) {
         // 串行模式：只有当前轮次玩家可以确认
@@ -630,7 +628,7 @@ const advancePhase: Move<TragedyGameState> = ({ G, ctx, events, playerID }) => {
         G.v1.readyPlayers[playerID] = true;
         const pSeats = getProtagonistSeats(G);
         const allPlayed = pSeats.every(
-          seat => G.v1.playedCards.some(c => c.playedBySeat === seat),
+          seat => G.v1.playedCards.filter(c => c.playedBySeat === seat).length >= getMaxCardsForSeat(G, seat),
         );
         if (!allPlayed) return;
         const allReady = pSeats.every(s => G.v1.readyPlayers[s]);
@@ -769,6 +767,11 @@ const startGame: Move<TragedyGameState> = ({ G, ctx, events, playerID }) => {
   const detectedCount = detectPlayerCount(readyJoined);
   const previousPlayerCount = G.v1.settings.playerCount;
   G.v1.settings.playerCount = detectedCount;
+  const seats = getProtagonistSeats(G);
+  if (!seats.includes(G.v1.leader)) {
+    G.v1.leader = seats[0];
+    G.leaderSeat = G.v1.leader;
+  }
   appendMoveManualFact({
     G,
     sourceId: 'startGame',
@@ -878,6 +881,7 @@ const playCard: Move<TragedyGameState> = (
   cardTemplateId: string,
   targetType: 'location' | 'character',
   targetId: string,
+  sourceDeckId?: string,
 ) => {
   if (!playerID) return INVALID_MOVE;
 
@@ -907,8 +911,9 @@ const playCard: Move<TragedyGameState> = (
     }
   }
 
-  const hand = G.seatHands[playerID] || [];
-  const validation = validatePlayCard(G, playerID, cardTemplateId, targetType, targetId, ctx.phase);
+  const deckId = sourceDeckId ?? playerID;
+  const hand = G.seatHands[deckId] || [];
+  const validation = validatePlayCard(G, playerID, cardTemplateId, targetType, targetId, ctx.phase, deckId);
   if (!validation.ok) return INVALID_MOVE;
 
   const cardIndex = hand.indexOf(cardTemplateId);
@@ -926,7 +931,8 @@ const playCard: Move<TragedyGameState> = (
     targetId,
     faceUp: false,
     playedBySeat: playerID,
-    playedByColor: isMastermind ? undefined : getSeatColor(playerID),
+    ...(usesSeparateProtagonistDecks(G, playerID) ? { playedFromDeck: deckId } : {}),
+    playedByColor: isMastermind ? undefined : getSeatColor(deckId),
   });
 };
 
@@ -947,11 +953,12 @@ const recallCard: Move<TragedyGameState> = (
   const card = G.v1.playedCards[cardIndex];
 
   // Return the card to hand
-  G.seatHands[playerID] = G.seatHands[playerID] || [];
-  G.seatHands[playerID].push(card.cardTemplateId);
+  const deckId = card.playedFromDeck ?? playerID;
+  G.seatHands[deckId].push(card.cardTemplateId);
 
   // Remove from played cards
   G.v1.playedCards.splice(cardIndex, 1);
+  if (playerID !== '0') G.v1.readyPlayers[playerID] = false;
 };
 
 // ── Manual token adjustments ─────────────────────────────────────────────────

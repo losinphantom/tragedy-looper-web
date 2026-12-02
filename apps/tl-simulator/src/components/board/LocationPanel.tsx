@@ -217,7 +217,7 @@ export const LocationPanel: React.FC<LocationPanelProps> = ({
                   className={`w-full h-full relative transition-transform duration-700 [transform-style:preserve-3d] shadow-[0_4px_10px_rgba(0,0,0,0.8)] rounded border-[1.5px] border-slate-300/80 bg-obsidian-900 ${canRecall ? 'group-hover:ring-2 group-hover:ring-blood-400' : c.faceUp ? 'group-hover:ring-1 group-hover:ring-white/30' : ''}`}
                   style={{ transform: c.faceUp ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
                 >
-                  <div className="absolute inset-0 bg-cover bg-center rounded [backface-visibility:hidden]" style={{ backgroundImage: `url('${getCardBackUrl(c.playedBySeat)}')` }} />
+                  <div className="absolute inset-0 bg-cover bg-center rounded [backface-visibility:hidden]" style={{ backgroundImage: `url('${getCardBackUrl(c.playedFromDeck ?? c.playedBySeat)}')` }} />
                   <div className="absolute inset-0 bg-cover bg-center rounded [backface-visibility:hidden] [transform:rotateY(180deg)]" style={{ backgroundImage: `url('${getPlayedCardRenderUrl(c)}')` }} />
                 </div>
               </div>

@@ -41,6 +41,8 @@ export type PlayedCard = {
   playedByColor?: 'blue' | 'orange' | 'green' | '蓝' | '橙' | '绿';
   /** Seat ID of the player who played this card (for card return routing) */
   playedBySeat?: string;
+  /** The physical deck used in three-player games. */
+  playedFromDeck?: string;
 };
 
 export type ResolutionEffect =

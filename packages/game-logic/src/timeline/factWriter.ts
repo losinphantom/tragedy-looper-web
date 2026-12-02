@@ -165,7 +165,8 @@ export function createTimelineCheckpoint(
   host: TimelineStateHost,
   input: CreateTimelineCheckpointInput,
 ): TimelineCheckpoint {
-  const latestFact = host.v1.timeline.facts.at(-1) ?? null;
+  const facts = host.v1.timeline.facts;
+  const latestFact = facts[facts.length - 1] ?? null;
   const checkpointSequence = host.v1.timeline.clock.nextCheckpointSequence;
   const timestamp = allocateTimelineTimestamp(input.timestamp);
   const draft = TimelineCheckpointDraftSchema.parse({

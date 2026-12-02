@@ -1,3 +1,4 @@
+import { getActionDeckIdsForSeat } from '../../playerConfig';
 /**
  * Goodwill Ability Resolver — 友好能力结算引擎
  *
@@ -77,7 +78,8 @@ export interface EligibleAbility {
 function hasRecoverableLeaderOncePerLoopCard(G: TragedyGameState): boolean {
   const leaderSeat = G.v1.leader || '1';
   const usedOncePerLoop = G.board?.usedOncePerLoopCards || [];
-  if (usedOncePerLoop.some((key: string) => key.startsWith(`${leaderSeat}:`))) {
+  const decks = getActionDeckIdsForSeat(G, leaderSeat);
+  if (usedOncePerLoop.some(key => decks.includes(key.split(':', 1)[0]))) {
     return true;
   }
   return G.v1.playedCards.some((pc) => {

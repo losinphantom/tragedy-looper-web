@@ -8,7 +8,7 @@
 import type { TragedyGameState } from '../game';
 import { isCardLocked } from './cardRegistry';
 import { getEffectiveRoleId } from '../rules/ahrEffectiveRoles';
-import { getMaxCardsForSeat } from '../playerConfig';
+import { getActionDeckIdsForSeat, getMaxCardsForSeat, usesSeparateProtagonistDecks } from '../playerConfig';
 
 export interface ValidationResult {
   ok: boolean;
@@ -33,6 +33,7 @@ export function validatePlayCard(
   targetType: 'location' | 'character',
   targetId: string,
   phase: string | undefined,
+  deckId = playerID,
 ): ValidationResult {
   const isMastermind = playerID === '0';
 
@@ -44,7 +45,15 @@ export function validatePlayCard(
     return { ok: false, reason: '主人公只能在 protagonist_plan 阶段出牌' };
   }
 
-  const hand = G.seatHands[playerID] || [];
+  if (!getActionDeckIdsForSeat(G, playerID).includes(deckId)) {
+    return { ok: false, reason: '不能从不归自己控制的牌组出牌' };
+  }
+  if (usesSeparateProtagonistDecks(G, playerID) && G.v1.playedCards.some(
+    card => (card.playedFromDeck ?? card.playedBySeat) === deckId,
+  )) {
+    return { ok: false, reason: '每副牌组每天只能出1张牌' };
+  }
+  const hand = G.seatHands[deckId] || [];
 
   // 手牌校验
   if (hand.indexOf(cardTemplateId) === -1) {
@@ -74,7 +83,7 @@ export function validatePlayCard(
   }
 
   // 每轮回一次校验
-  if (isCardLocked(cardTemplateId, G.board.usedOncePerLoopCards, playerID)) {
+  if (isCardLocked(cardTemplateId, G.board.usedOncePerLoopCards, deckId)) {
     return { ok: false, reason: '此卡本轮回已使用' };
   }
 
@@ -113,6 +122,11 @@ export function validateRecallCard(
   }
   if (!isMastermind && phase !== 'protagonist_plan') {
     return { ok: false, reason: '只能在出牌阶段撤回' };
+  }
+
+  if (!isMastermind && G.v1.settings.leaderMode
+      && G.v1.leaderTurnOrder[G.v1.leaderTurnIndex] !== playerID) {
+    return { ok: false, reason: '只能在自己的出牌顺序撤回' };
   }
 
   // 卡牌归属校验

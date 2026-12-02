@@ -78,14 +78,15 @@ export function getCardBackUrl(seatId?: string): string {
 }
 
 export function getPlayedCardRenderUrl(
-  card: Pick<PlayedCard, 'cardTemplateId' | 'playedBySeat' | 'faceUp'>,
+  card: Pick<PlayedCard, 'cardTemplateId' | 'playedBySeat' | 'playedFromDeck' | 'faceUp'>,
   options?: { forceBack?: boolean },
 ): string {
+  const deckId = card.playedFromDeck ?? card.playedBySeat;
   if (options?.forceBack || !card.faceUp || card.cardTemplateId === 'hidden') {
-    return getCardBackUrl(card.playedBySeat);
+    return getCardBackUrl(deckId);
   }
 
-  return getCardImageUrl(card.cardTemplateId, card.playedBySeat) ?? getCardBackUrl(card.playedBySeat);
+  return getCardImageUrl(card.cardTemplateId, deckId) ?? getCardBackUrl(deckId);
 }
 
 /** 获取行动牌中文标签 */

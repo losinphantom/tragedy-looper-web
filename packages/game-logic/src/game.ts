@@ -17,6 +17,7 @@ import { createInitialMatchState } from '@tragedy/domain';
 import type { Game } from 'boardgame.io';
 import { moves } from './moves';
 import { phases } from './phases';
+import { getActionDeckIdsForSeat } from './playerConfig';
 import type { PlayedCard } from './action-cards/cardResolver';
 import type { TimelineState } from './timeline/factSchema';
 import { createInitialTimelineState } from './timeline/factWriter';
@@ -497,6 +498,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
 
   moves: {
     ...moves,
+    playCard: { move: moves.playCard, redact: true },
     confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
     skipAbility: { move: moves.skipAbility, redact: true, client: false },
   },
@@ -627,7 +629,9 @@ function filterForPlayer(
   // ── seatHands 隔离：每个 seat 只看自己的手牌 ──
   const filteredHands: Record<string, string[]> = {};
   if (viewerSeat && G.seatHands) {
-    filteredHands[viewerSeat] = G.seatHands[viewerSeat] || [];
+    for (const deckId of getActionDeckIdsForSeat(G, viewerSeat)) {
+      filteredHands[deckId] = G.seatHands[deckId] || [];
+    }
   }
 
   // ── loopState 字段级过滤 ──

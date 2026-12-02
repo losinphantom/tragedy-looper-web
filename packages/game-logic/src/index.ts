@@ -196,3 +196,5 @@ export {
   getIncidentLabel,
   getLocalizedTerm,
 } from './data/translationService';
+
+export { getActionDeckIdsForSeat, getMaxCardsForSeat, usesSeparateProtagonistDecks } from './playerConfig';

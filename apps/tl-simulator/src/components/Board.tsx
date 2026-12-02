@@ -1,3 +1,4 @@
+import { getActionDeckIdsForSeat, getMaxCardsForSeat, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -94,8 +95,12 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   // ── Derived state ──
   const isMastermind = viewerSeatId === '0';
-  const handSeatId = viewerSeatId;
-  const myHand = handSeatId ? (G.seatHands[handSeatId] || []) : [];
+  const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
+  const handEntries = handDeckIds.flatMap(deckId =>
+    (G.seatHands[deckId] || []).map(cardTemplateId => ({ deckId, cardTemplateId })));
+  const myHand = handEntries.map(entry => entry.cardTemplateId);
+  const separateDecks = viewerSeatId !== null && usesSeparateProtagonistDecks(G, viewerSeatId);
+  const spentDeckIds = new Set(G.v1.playedCards.map(card => card.playedFromDeck).filter(Boolean));
 
   const phaseName = PHASE_LABELS[ctx.phase || ''] || ctx.phase || '';
   const phaseHint = PHASE_HINTS[ctx.phase || ''] || '';
@@ -107,12 +112,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     c => c.playedBySeat === playerID
   ).length;
 
-  // 动态出牌上限：按 playerCount 和队长身份派生
-  const playerCount = G.v1.settings?.playerCount ?? 4;
-  const maxCards = isMastermind ? 3
-    : playerCount === 2 ? 3                                     // 2人: 唯一主角出 3 张
-    : playerCount === 3 ? (playerID === G.v1.leader ? 2 : 0)    // 3人: 队长 2 张/非队长 0
-    : 1;                                                         // 4人: 各出 1 张
+  const maxCards = viewerSeatId ? getMaxCardsForSeat(G, viewerSeatId) : 0;
   const cardsRemaining = Math.max(0, maxCards - myPlayedCount);
   const interactionState = getBoardInteractionState(ctx.phase || '', {
     pendingInteractions: G.v1.pendingInteractions || [],
@@ -276,7 +276,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
           setFlyingCards(prev => [...prev, {
             id: newCard.id,
             cardTemplateId: flightData.templateId,
-            playedBySeat: viewerSeatId,
+            playedBySeat: newCard.playedFromDeck ?? viewerSeatId,
             fromRect: { x: flightData.rect.x, y: flightData.rect.y, width: flightData.rect.width, height: flightData.rect.height },
             toRect: { x: toRect.x, y: toRect.y, width: toRect.width, height: toRect.height },
             targetCardId: newCard.id,
@@ -292,7 +292,8 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     if (selectedHandCard !== null && myHand && selectedHandCard < myHand.length) {
       if (!canPlayCards || cardsRemaining <= 0) return;
 
-      const cardTemplateId = myHand[selectedHandCard];
+      const { cardTemplateId, deckId } = handEntries[selectedHandCard];
+      if (separateDecks && spentDeckIds.has(deckId)) return;
       const handCardEl = document.querySelector(`[data-hand-idx="${selectedHandCard}"]`);
       
       if (handCardEl) {
@@ -302,7 +303,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         };
       }
 
-      moves.playCard(cardTemplateId, targetType, targetId);
+      moves.playCard(cardTemplateId, targetType, targetId, deckId);
       setSelectedHandCard(null);
     }
   };
@@ -608,6 +609,8 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       {/* Footer: Hand + Controls */}
       <HandArea
         myHand={myHand}
+        handDeckIds={handEntries.map(entry => entry.deckId)}
+        spentDeckIds={separateDecks ? [...spentDeckIds].filter((id): id is string => !!id) : undefined}
         selectedHandCard={selectedHandCard}
         setSelectedHandCard={setSelectedHandCard}
         canPlayCards={canPlayCards}

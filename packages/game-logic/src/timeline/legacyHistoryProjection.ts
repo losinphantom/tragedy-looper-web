@@ -65,7 +65,7 @@ export function refreshLegacyHistoryFromFacts(G: TragedyGameState): void {
   G.publicLog = publicLog;
   G.fullLog = fullLog;
   G.v1.eventLogs = eventLogs;
-  G.v1.timeline.clock.lastLegacyProjectionSequence = pendingFacts.at(-1)?.sequence ?? 0;
+  G.v1.timeline.clock.lastLegacyProjectionSequence = pendingFacts[pendingFacts.length - 1]?.sequence ?? 0;
 }
 
 export function appendProjectedTimelineFact(

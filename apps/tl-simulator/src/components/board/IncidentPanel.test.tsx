@@ -21,7 +21,7 @@ function renderPanels(targets: string[]) {
   };
   const noop = vi.fn();
   return [
-    renderToStaticMarkup(<IncidentPanel viewModel={panel} isMastermind moves={{}} />),
+    renderToStaticMarkup(React.createElement(IncidentPanel, { viewModel: panel, isMastermind: true, moves: {} })),
     renderToStaticMarkup(<IncidentResolutionPanel
       incidentPanel={panel}
       butterflyPanel={{ visible: false, interaction: null }}
