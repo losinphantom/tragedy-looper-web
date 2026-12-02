@@ -495,7 +495,11 @@ export const TragedyLooper: Game<TragedyGameState> = {
     };
   },
 
-  moves,
+  moves: {
+    ...moves,
+    confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
+    skipAbility: { move: moves.skipAbility, redact: true, client: false },
+  },
   phases,
 
   // ── Secret state filtering ─────────────────────────────────────────────────

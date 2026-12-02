@@ -213,8 +213,6 @@ function emitAbilityResolveEffects(
   phase: string | undefined,
   before: StateSnapshot,
 ): void {
-  let emittedAny = false;
-
   for (const [charId, beforeChar] of Object.entries(before.chars)) {
     const afterChar = G.v1.characters[charId];
     if (!afterChar) continue;
@@ -246,7 +244,6 @@ function emitAbilityResolveEffects(
           eventLogs: [{ type: 'resolve_effect', payload: toTimelineJsonValue({ targetType: 'character', targetId: charId, effects }) }],
         },
       });
-      emittedAny = true;
     }
 
     if (beforeChar.locationId !== afterChar.locationId) {
@@ -260,7 +257,6 @@ function emitAbilityResolveEffects(
           eventLogs: [{ type: 'resolve_move', payload: toTimelineJsonValue({ targetType: 'character', targetId: charId, charId, from: beforeChar.locationId, to: afterChar.locationId }) }],
         },
       });
-      emittedAny = true;
     }
   }
 
@@ -288,21 +284,7 @@ function emitAbilityResolveEffects(
           eventLogs: [{ type: 'resolve_effect', payload: toTimelineJsonValue({ targetType: 'location', targetId: locId, effects }) }],
         },
       });
-      emittedAny = true;
     }
-  }
-
-  if (!emittedAny) {
-    appendMoveResolutionFact({
-      G, sourceId: 'confirmAbility', flowId, phase,
-      phaseStep: 'ability-resolve-effect',
-      outcome: 'ability_no_visible_effect',
-      summary: '能力已结算，无可见变化',
-      visibility: createPublicTimelineVisibility(),
-      compatibility: {
-        eventLogs: [{ type: 'resolve_effect', payload: toTimelineJsonValue({ targetType: 'character', targetId: 'unknown', effects: [{ kind: 'no_effect', reason: '能力已结算，无可见变化' }] }) }],
-      },
-    });
   }
 }
 
@@ -2069,7 +2051,7 @@ const confirmAbility: Move<TragedyGameState> = (
   }
 
   // 执行能力
-  const flowId = `pending-ability:${ability.id}`;
+  const flowId = startTimelineFlow(G);
   appendProjectedTimelineFact(G, {
     type: 'ability_resolved',
     flowId,
@@ -2083,12 +2065,12 @@ const confirmAbility: Move<TragedyGameState> = (
       seatId: '0',
       characterId: toTimelineActorCharacterId(ability.characterId),
     },
-    visibility: createPublicTimelineVisibility(),
+    visibility: createMastermindTimelineVisibility(),
     payload: {
       family: 'resolution',
       type: 'ability_resolved',
       outcome: 'pending_ability_confirmed',
-      summary: '某角色能力正在结算。',
+      summary: ability.description,
       changes: [],
       metadata: {},
     },
@@ -2170,37 +2152,48 @@ const confirmAbility: Move<TragedyGameState> = (
         isOncePerLoopGoodwillAbility(ability.characterId, ability.abilityId),
       );
     }
-    appendProjectedTimelineFacts(G, [
-      {
-        type: 'ability_resolved',
-        flowId,
-        source: {
-          system: 'move',
-          id: 'confirmAbility',
-          phase: ctx.phase || undefined,
-        },
-        actor: {
-          role: 'mastermind',
-          seatId: '0',
-          characterId: toTimelineActorCharacterId(ability.characterId),
-        },
-        visibility: createPublicTimelineVisibility(),
-        payload: {
-          family: 'resolution',
-          type: 'ability_resolved',
-          outcome: 'mastermind_ability_public_result',
-          summary: '🔮 某角色身上发生了变化',
-          changes: [],
-          metadata: buildTimelineCompatibilityMetadata({
-            publicLog: ['🔮 某角色身上发生了变化'],
-          }),
-        },
-        gameTime: {
-          phase: ctx.phase || null,
-          phaseStep: 'confirm-ability-public',
-        },
+    appendProjectedTimelineFact(G, {
+      type: 'ability_resolved',
+      flowId,
+      causedByFactIds: getLatestFactIdForFlow(G, flowId) ? [getLatestFactIdForFlow(G, flowId)!] : [],
+      source: {
+        system: 'move',
+        id: 'confirmAbility',
+        phase: ctx.phase || undefined,
       },
-      {
+      actor: {
+        role: 'mastermind',
+        seatId: '0',
+        characterId: toTimelineActorCharacterId(ability.characterId),
+      },
+      visibility: createMastermindTimelineVisibility(),
+      payload: {
+        family: 'resolution',
+        type: 'ability_resolved',
+        outcome: 'mastermind_ability_secret_result',
+        summary: `${ability.characterId}.${ability.abilityId}`,
+        changes: [],
+        metadata: buildTimelineCompatibilityMetadata({
+          fullLog: [`🔧 [mastermind_ability] ${ability.ruleId}: ${ability.characterId}.${ability.abilityId}`],
+        }),
+      },
+      gameTime: {
+        phase: ctx.phase || null,
+        phaseStep: 'confirm-ability-secret',
+      },
+    });
+    emitAbilityResolveEffects(G, flowId, ctx.phase || undefined, abilitySnapshot);
+  } else {
+    const proc = getProcessor(ability.ruleId);
+    if (proc) {
+      const ruleCtx = {
+        G,
+        timing: getPendingAbilityTiming(ability),
+        characterId: ability.characterId || undefined,
+        selectedTargets,
+      };
+      proc.execute(ruleCtx);
+      appendProjectedTimelineFact(G, {
         type: 'ability_resolved',
         flowId,
         causedByFactIds: getLatestFactIdForFlow(G, flowId) ? [getLatestFactIdForFlow(G, flowId)!] : [],
@@ -2218,91 +2211,18 @@ const confirmAbility: Move<TragedyGameState> = (
         payload: {
           family: 'resolution',
           type: 'ability_resolved',
-          outcome: 'mastermind_ability_secret_result',
-          summary: `${ability.characterId}.${ability.abilityId}`,
+          outcome: 'pending_ability_secret_result',
+          summary: ability.description,
           changes: [],
           metadata: buildTimelineCompatibilityMetadata({
-            fullLog: [`🔧 [mastermind_ability] ${ability.ruleId}: ${ability.characterId}.${ability.abilityId}`],
+            fullLog: [`🔧 [${getPendingAbilityTiming(ability)}] ${ability.ruleId}: ${ability.description}`],
           }),
         },
         gameTime: {
           phase: ctx.phase || null,
           phaseStep: 'confirm-ability-secret',
         },
-      },
-    ]);
-    emitAbilityResolveEffects(G, flowId, ctx.phase || undefined, abilitySnapshot);
-  } else {
-    const proc = getProcessor(ability.ruleId);
-    if (proc) {
-      const ruleCtx = {
-        G,
-        timing: getPendingAbilityTiming(ability),
-        characterId: ability.characterId || undefined,
-        selectedTargets,
-      };
-      proc.execute(ruleCtx);
-      appendProjectedTimelineFacts(G, [
-        {
-          type: 'ability_resolved',
-          flowId,
-          source: {
-            system: 'move',
-            id: 'confirmAbility',
-            phase: ctx.phase || undefined,
-          },
-          actor: {
-            role: 'mastermind',
-            seatId: '0',
-            characterId: toTimelineActorCharacterId(ability.characterId),
-          },
-          visibility: createPublicTimelineVisibility(),
-          payload: {
-            family: 'resolution',
-            type: 'ability_resolved',
-            outcome: 'pending_ability_public_result',
-            summary: '🔮 某角色身上发生了变化',
-            changes: [],
-            metadata: buildTimelineCompatibilityMetadata({
-              publicLog: ['🔮 某角色身上发生了变化'],
-            }),
-          },
-          gameTime: {
-            phase: ctx.phase || null,
-            phaseStep: 'confirm-ability-public',
-          },
-        },
-        {
-          type: 'ability_resolved',
-          flowId,
-          causedByFactIds: getLatestFactIdForFlow(G, flowId) ? [getLatestFactIdForFlow(G, flowId)!] : [],
-          source: {
-            system: 'move',
-            id: 'confirmAbility',
-            phase: ctx.phase || undefined,
-          },
-          actor: {
-            role: 'mastermind',
-            seatId: '0',
-            characterId: toTimelineActorCharacterId(ability.characterId),
-          },
-          visibility: createMastermindTimelineVisibility(),
-          payload: {
-            family: 'resolution',
-            type: 'ability_resolved',
-            outcome: 'pending_ability_secret_result',
-            summary: ability.description,
-            changes: [],
-            metadata: buildTimelineCompatibilityMetadata({
-              fullLog: [`🔧 [${getPendingAbilityTiming(ability)}] ${ability.ruleId}: ${ability.description}`],
-            }),
-          },
-          gameTime: {
-            phase: ctx.phase || null,
-            phaseStep: 'confirm-ability-secret',
-          },
-        },
-      ]);
+      });
     }
     emitAbilityResolveEffects(G, flowId, ctx.phase || undefined, abilitySnapshot);
   }

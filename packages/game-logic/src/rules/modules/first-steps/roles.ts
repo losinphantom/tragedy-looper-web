@@ -5,6 +5,7 @@ const FIRST_STEPS_ROLE_RULE_IDS = new Set([
   'key_person_death_loss',
   'brain_intrigue_ability',
   'killer_day_end_key_person',
+  'killer_day_end_protagonists',
   'cultist_ignore_forbid_intrigue',
   'friend_dead_reveal_loss',
   'friend_revealed_loop_start_goodwill',

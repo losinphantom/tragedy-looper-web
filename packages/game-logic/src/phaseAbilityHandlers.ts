@@ -4,7 +4,7 @@ import { autoResolve } from './engine/autoResolve';
 import { manualPrompt } from './engine/manualFallback';
 import { getToken } from './utils/tokenHelpers';
 import { getProcessor, setActiveRules } from './ruleEngine';
-import { buildModuleAbilityTargetSlots, isModuleCrossPhaseAbility } from './rules/moduleInteraction';
+import { buildModuleAbilityTargetSlots, isModuleCrossPhaseAbility, isModuleOptionalDayEndAbility } from './rules/moduleInteraction';
 import { collectModulePendingGoodwillAbilities } from './rules/moduleGoodwill';
 import { flushWorldShiftAtDayEnd } from './rules/ahrWorldShift';
 import { buildActiveRules } from './scriptLoader';
@@ -78,7 +78,9 @@ function buildPendingAbilitiesForTiming(
     .filter((rule) => {
       if (rule.timing !== timing) return false;
       if (timing !== 'day_end') return true;
-      return rule.mandatory || isModuleCrossPhaseAbility(G, rule.ruleId);
+      return rule.mandatory
+        || isModuleCrossPhaseAbility(G, rule.ruleId)
+        || isModuleOptionalDayEndAbility(G, rule.ruleId);
     });
 
   const pending: typeof G.v1.pendingAbilities = [];

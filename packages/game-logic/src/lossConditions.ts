@@ -66,7 +66,7 @@ function appendLossFactLogs(args: {
         type: 'state_change',
         outcome: args.outcome,
         summary: args.publicLog[0],
-        changes,
+        changes: changes.map(({ reason: _privateReason, ...change }) => change),
         metadata: buildTimelineCompatibilityMetadata({
           publicLog: args.publicLog,
         }),

@@ -18,6 +18,7 @@ const interactionDescriptors: ModuleInteractionDescriptors = {
     brain_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
     conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
   },
+  optionalDayEndAbilityRuleIds: ['killer_day_end_key_person', 'killer_day_end_protagonists'],
   incidentSelectionValidators: {
     spreading: ({ selectedTargets }) => validateDistinctSelections(selectedTargets, 'fromCharacter', 'toCharacter'),
     increasing_unease: ({ selectedTargets }) => validateDistinctSelections(selectedTargets, 'paranoiaTarget', 'intrigueTarget'),

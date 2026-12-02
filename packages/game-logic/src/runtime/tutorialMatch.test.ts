@@ -4,10 +4,10 @@ import { expect, it } from 'vitest';
 import { getPlayableHand } from '../action-cards/cardRegistry';
 import { TragedyLooper } from '../game';
 
-it('takes two local multiplayer clients from tutorial lobby to the announced winner', () => {
+it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('takes two local clients through a tutorial match (%s)', (scenario) => {
   const multiplayer = Local();
-  const mastermind = Client({ game: TragedyLooper, multiplayer, playerID: '0', numPlayers: 2 });
-  const protagonist = Client({ game: TragedyLooper, multiplayer, playerID: '1', numPlayers: 2 });
+  const mastermind = Client({ game: TragedyLooper, multiplayer, matchID: scenario, playerID: '0', numPlayers: 2 });
+  const protagonist = Client({ game: TragedyLooper, multiplayer, matchID: scenario, playerID: '1', numPlayers: 2 });
   mastermind.start();
   protagonist.start();
   try {
@@ -20,14 +20,19 @@ it('takes two local multiplayer clients from tutorial lobby to the announced win
     mm.startGame();
     expect(state().G.v1.settings.playerCount).toBe(2);
 
+    const attack = scenario === 'key_person_pass' ? 'key_person' : scenario;
+    const pass = scenario === 'key_person_pass';
     const locations = ['city', 'school', 'hospital'];
     const playThree = (client: typeof mastermind, seat: string) => {
       const { G } = client.getState()!;
       const hand = getPlayableHand(G.seatHands[seat], G.board.usedOncePerLoopCards, seat);
       if (seat === '0' && G.day <= 3) {
-        const card = G.day === 1 ? 'mastermind_move_vertical' : 'mastermind_unease_plus_1';
+        const card = scenario === 'survive'
+          ? G.day === 1 ? 'mastermind_move_vertical' : 'mastermind_unease_plus_1'
+          : G.day === 1 ? 'mastermind_intrigue_plus_2' : 'mastermind_intrigue_plus_1';
+        const target = attack === 'key_person' ? 'girl_student' : 'boy_student';
         expect(hand).toContain(card);
-        client.moves.playCard(card, 'character', 'boy_student');
+        client.moves.playCard(card, 'character', target);
         hand.splice(hand.indexOf(card), 1);
         hand.slice(0, 2).forEach((id, index) => client.moves.playCard(id, 'location', locations[index]));
       } else {
@@ -38,13 +43,44 @@ it('takes two local multiplayer clients from tutorial lobby to the announced win
     };
 
     const incidentDays: number[] = [];
-    for (let step = 0; step < 50 && state().ctx.phase !== 'match_end'; ++step) {
+    let nightLosses = 0;
+    let passedNightChoices = 0;
+    for (let step = 0; step < 140 && state().ctx.phase !== 'match_end'; ++step) {
       const { ctx, G, _stateID } = state();
       switch (ctx.phase) {
         case 'mastermind_plan': playThree(mastermind, '0'); break;
         case 'protagonist_plan': playThree(protagonist, '1'); break;
+        case 'day_end': {
+          const nightChoice = G.v1.pendingAbilities.find(ability => ability.ruleId === `killer_day_end_${attack}`);
+          expect(protagonist.getState()!.G.v1.pendingAbilities).toEqual([]);
+          expect(protagonist.getState()!.G.v1.pendingInteractions.some(item => item.kind === 'mastermind_ability')).toBe(false);
+          if (nightChoice) {
+            expect(nightChoice.mandatory).toBe(false);
+            if (pass) {
+              mm.skipAbility(nightChoice.id);
+              expect(state().G.v1.characters.girl_student.alive).toBe(true);
+              expect(state().ctx.phase).toBe('day_end');
+              passedNightChoices++;
+              mm.advancePhase();
+              break;
+            }
+            expect(G.day).toBe(attack === 'key_person' ? 1 : 3);
+            mm.confirmAbility(nightChoice.id);
+            expect(state().ctx.phase).toBe('loop_end_check');
+            const playerState = protagonist.getState()!;
+            expect(JSON.stringify(playerState.log)).not.toContain(nightChoice.id);
+            const publicFacts = playerState.G.v1.timeline.facts;
+            expect(JSON.stringify(publicFacts)).not.toMatch(/killer_day_end_|杀手 boy_student|关键人物 girl_student/);
+            const publicConfirmationFacts = publicFacts.filter(fact => fact.source.id === 'confirmAbility');
+            expect(publicConfirmationFacts.every(fact => fact.actor?.characterId == null)).toBe(true);
+            nightLosses++;
+            break;
+          }
+          if (G.v1.pendingAbilities.length) mm.finishAbilities();
+          else mm.advancePhase();
+          break;
+        }
         case 'mastermind_abilities':
-        case 'day_end':
           if (G.v1.pendingAbilities.length) mm.finishAbilities();
           else mm.advancePhase();
           break;
@@ -56,7 +92,7 @@ it('takes two local multiplayer clients from tutorial lobby to the announced win
           const incidents = G.v1.pendingInteractions.filter(interaction => interaction.kind === 'incident_resolution');
           for (const incident of incidents) {
             expect(protagonist.getState()!.G.v1.incidentCulprits).toEqual({});
-            if (incident.incidentId === 'murder') {
+            if (scenario === 'survive' && incident.incidentId === 'murder') {
               expect(incident.targetSlots[0]?.eligibleCharacterIds).toEqual([]);
               mm.resolveIncident(incident.sourceId!, true);
               expect(state().G.v1.loopState.triggeredIncidents).toContain(3);
@@ -82,10 +118,16 @@ it('takes two local multiplayer clients from tutorial lobby to the announced win
       }
       expect(state()._stateID, `stuck: ${ctx.phase}, day ${G.day}`).toBeGreaterThan(_stateID);
     }
-    expect(incidentDays).toEqual([1, 3]);
     expect(state().ctx.phase).toBe('match_end');
-    expect(state().G.day).toBe(4);
-    expect(protagonist.getState()!.G.v1.winner).toBe('protagonist');
+    if (scenario === 'survive' || pass) {
+      if (pass) expect(passedNightChoices).toBe(4);
+      expect(incidentDays).toEqual([1, 3]);
+      expect(state().G.day).toBe(4);
+      expect(protagonist.getState()!.G.v1.winner).toBe('protagonist');
+    } else {
+      expect(nightLosses).toBe(3);
+      expect(protagonist.getState()!.G.v1.winner).toBe('mastermind');
+    }
   } finally {
     protagonist.stop();
     mastermind.stop();

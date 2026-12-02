@@ -22,6 +22,7 @@ export type ModuleIncidentRequiredSlotResolver = (context: ModuleIncidentConstra
 export interface ModuleInteractionDescriptors {
   abilityTargetSlots?: Record<string, ModuleAbilityTargetSlotBuilder>;
   crossPhaseAbilityRuleIds?: string[];
+  optionalDayEndAbilityRuleIds?: string[];
   incidentSelectionValidators?: Record<string, ModuleIncidentSelectionValidator>;
   incidentRequiredSlotIds?: Record<string, ModuleIncidentRequiredSlotResolver>;
 }
@@ -56,6 +57,12 @@ export function isModuleCrossPhaseAbility(
 ): boolean {
   return getActiveInteractionDescriptors(G).some(descriptors =>
     descriptors.crossPhaseAbilityRuleIds?.includes(ruleId),
+  );
+}
+
+export function isModuleOptionalDayEndAbility(G: TragedyGameState, ruleId: string): boolean {
+  return getActiveInteractionDescriptors(G).some(descriptors =>
+    descriptors.optionalDayEndAbilityRuleIds?.includes(ruleId),
   );
 }
 
