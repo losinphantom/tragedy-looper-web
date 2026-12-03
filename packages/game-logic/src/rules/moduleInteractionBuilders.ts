@@ -191,6 +191,22 @@ export function buildConspiracyTheoristTargetSlots(
   }];
 }
 
+export function getTransferStudentGoodwillTargetIds(G: TragedyGameState, characterId: string): string[] {
+  const character = G.v1.characters[characterId];
+  if (!character?.alive) return [];
+  return getAliveCharacterIdsAtLocation(G, character.locationId, { excludeCharacterIds: [characterId] })
+    .filter(id => G.v1.characters[id].tokens.intrigue > 0);
+}
+
+export function buildTransferStudentGoodwillTargetSlots(G: TragedyGameState, characterId: string): TargetSlot[] {
+  return [{
+    slotId: 'target',
+    label: '选择有密谋的同区角色',
+    kind: 'character',
+    eligibleCharacterIds: getTransferStudentGoodwillTargetIds(G, characterId),
+  }];
+}
+
 export function getDoctorGoodwillTargetIds(G: TragedyGameState, characterId: string): string[] {
   const character = G.v1.characters[characterId];
   if (!character?.alive) return [];
@@ -500,8 +516,9 @@ export function buildGenericGoodwillTargetSlots(
         eligibleCharacterIds,
       }];
     }
-    case 'pop_idol_gw3':
-    case 'transfer_student_gw2': {
+    case 'transfer_student_gw2':
+      return buildTransferStudentGoodwillTargetSlots(G, characterId);
+    case 'pop_idol_gw3': {
       const eligibleCharacterIds = filterProtectedAbilityTargets(
         G,
         getAliveCharacterIdsAtLocation(G, character.locationId, { excludeCharacterIds: [characterId] })

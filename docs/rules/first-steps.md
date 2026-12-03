@@ -18,6 +18,7 @@
 | 流言四起 | 剧作家能力阶段可选任一地点放置 1 枚密谋；每轮一次，跳过不消耗。主角看到地点标记变化，不收到阴谋名。见[官方规则第 31 页][rumor]。 | [教程双客户端回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖跳过后隔天使用、无效目标、轮内限用、换轮恢复和信息可见性。 |
 | 巫女与巫师（奇异神话） | 巫女的 3 友好只在神社可用；零密谋仍可合法发动。巫师在合法结算后公开身份，之后由队长决定是否增加 1 Ex。见[官方《Cosmic Evil》第 16 页][spellcaster]。 | [三客户端联机回归](../../packages/game-logic/src/runtime/spellcasterGoodwill.test.ts)比较医院与神社、巫师与普通身份、公开前视图、重连及队长增加／不增加。 |
 | 男女学生的 2 友好能力 | 只可选择同区另一名学生，移除其 1 枚不安；无不安的合法目标结算为无变化。见[官方速查][doctor]和[官方补充说明][student]。 | [双客户端回归](../../packages/game-logic/src/runtime/studentGoodwill.test.ts)验证男女学生、零不安、无同区学生及成年犯人的触发门槛。 |
+| 转校生的 2 友好能力 | 从同区其他活人中选一位有密谋的角色，只将其 1 枚密谋换为 1 枚友好；不按不安筛选，也不改换目标。参见[项目角色规则](../../packages/domain/src/data/characterAbilities.ts)。 | [双客户端回归](../../packages/game-logic/src/runtime/transferStudentGoodwill.test.ts)覆盖多个合法目标、仅有不安、自己、尸体、跨区及没有合法目标。 |
 | 医生的 2 友好能力 | 宣告时选择同区另一名活人和加／减 1 不安；目标没有不安时，移除不会改动其他角色或反而加不安。见[官方速查][doctor]。 | [双客户端回归](../../packages/game-logic/src/runtime/doctorGoodwill.test.ts)覆盖选择、空目标、零不安、跨区无效目标以及 Rei 的剧作家借用。 |
 | 班长的 2 友好能力（基础悲剧） | 每轮一次，从当前队长控制的牌组里选一张已用的限定行动牌，归还原牌组；不能代选，也不能回收另一位主角的个人牌。参见[班长速查][class-rep]和[规则书行动牌结算][used-cards]。 | [两人、三人与 Rei 联机回归](../../packages/game-logic/src/runtime/classRepGoodwill.test.ts)覆盖同名牌独立、无合法牌、共享牌组交接后再出牌及 Rei 的世界移动标记。 |
 | 刑警护卫 | 5 友好能力可选同区活人，也可选刑警自己。护卫只替实际持有者抵消一次死亡。Rei 的提线木偶例外时序见 [Observer’s Handbook Q12][guard]：抵消死亡仍会触发世界移动。 | [双客户端回归](../../packages/game-logic/src/runtime/policeGuard.test.ts)覆盖护卫自己／同区角色、拒绝跨区目标、以及 Rei 的护卫消耗与世界移动。 |

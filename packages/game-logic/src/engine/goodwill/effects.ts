@@ -12,7 +12,7 @@ import { CHARACTERS, findRoleById, getRoleById } from '@tragedy/domain';
 import { getHopeOverrideIgnoreGoodwill } from '../../utils/effectiveValues';
 import { getGoodwillActivationValue } from '../../rules/ahrTokenSemantics';
 import { getEffectiveRoleId } from '../../rules/ahrEffectiveRoles';
-import { canUseShrineMaidenThreeGoodwill, getClassRepRecoverableCards, getDoctorGoodwillTargetIds, getStudentGoodwillTargetIds } from '../../rules/moduleInteractionBuilders';
+import { canUseShrineMaidenThreeGoodwill, getClassRepRecoverableCards, getDoctorGoodwillTargetIds, getStudentGoodwillTargetIds, getTransferStudentGoodwillTargetIds } from '../../rules/moduleInteractionBuilders';
 import { resolveModuleGoodwillTrait } from '../../rules/moduleGoodwill';
 
 // ── 免疫友好拒绝的能力 ID ────────────────────────────────────────────────────
@@ -102,6 +102,7 @@ export function collectEligibleAbilities(G: TragedyGameState): EligibleAbility[]
 
       if (ability.id === 'boy_student_gw1' && getStudentGoodwillTargetIds(G, charId).length === 0) continue;
       if (ability.id === 'miko_gw3' && !canUseShrineMaidenThreeGoodwill(G, charId)) continue;
+      if (ability.id === 'transfer_student_gw2' && getTransferStudentGoodwillTargetIds(G, charId).length === 0) continue;
       if (ability.id === 'doctor_gw2' && getDoctorGoodwillTargetIds(G, charId).length === 0) continue;
 
       if (ability.id === 'police_gw4') {

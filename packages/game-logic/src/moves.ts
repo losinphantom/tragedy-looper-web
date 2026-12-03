@@ -1,4 +1,4 @@
-import { buildClassRepGoodwillTargetSlots, canUseShrineMaidenThreeGoodwill } from './rules/moduleInteractionBuilders';
+import { buildClassRepGoodwillTargetSlots, buildTransferStudentGoodwillTargetSlots, canUseShrineMaidenThreeGoodwill } from './rules/moduleInteractionBuilders';
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 import { buildDayEndOptionalAbilities } from './phaseAbilityHandlers';
@@ -2687,7 +2687,10 @@ const declareAbility: Move<TragedyGameState> = (
   );
   if (!ability) return INVALID_MOVE;
   if (abilityId === 'miko_gw3' && !canUseShrineMaidenThreeGoodwill(G, characterId)) return INVALID_MOVE;
-  const relevantTargetSlots = getRelevantGoodwillTargetSlots(ability.targetSlots || [], selectedTargets);
+  const targetSlots = abilityId === 'transfer_student_gw2'
+    ? buildTransferStudentGoodwillTargetSlots(G, characterId)
+    : ability.targetSlots || [];
+  const relevantTargetSlots = getRelevantGoodwillTargetSlots(targetSlots, selectedTargets);
   if (!validateSelectedTargetSlots(relevantTargetSlots, selectedTargets)) return INVALID_MOVE;
 
   const nextState = {
@@ -2761,8 +2764,10 @@ const resolveAbility: Move<TragedyGameState> = (
 
   const declaredTargetSlots = abilityId === 'class_rep_gw2'
     ? buildClassRepGoodwillTargetSlots(G)
-    : announcedAbility?.targetSlots || [];
-  if (allowed && abilityId === 'class_rep_gw2'
+    : abilityId === 'transfer_student_gw2'
+      ? buildTransferStudentGoodwillTargetSlots(G, characterId)
+      : announcedAbility?.targetSlots || [];
+  if (allowed && (abilityId === 'class_rep_gw2' || abilityId === 'transfer_student_gw2')
     && !validateSelectedTargetSlots(declaredTargetSlots, goodwillInteraction.currentDeclaration.selectedTargets)) {
     return INVALID_MOVE;
   }
