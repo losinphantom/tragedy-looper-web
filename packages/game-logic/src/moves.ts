@@ -3334,6 +3334,9 @@ const resolveIncident: Move<TragedyGameState> = (
       },
     });
 
+    // Finish the occurrence, including mandatory aftermath, before leaving on a loss.
+    resolveTimingWindow(G, 'post_incident_resolve', incident, usedSelections);
+
     // 模组事件后钩子（如 WM 廷达罗斯之嗅消费）
     runModuleLifecycle(G, 'post_incident_resolve', {
       payload: { incidentId: incident.incidentId, culpritId: incident.culpritId },

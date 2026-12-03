@@ -190,15 +190,12 @@ export function autoResolveIncidents(G: TragedyGameState): TimingResolution {
       wasImmune: isImmune
     });
 
-    // 调用规则引擎结算事件效果
-    const result = resolveTimingWindow(G, 'incident_resolve', {
-      day,
-      incidentId: inc.incidentId,
-      culpritId,
-    });
-    aggregated.executed.push(...result.executed);
-    aggregated.pendingInputs.push(...result.pendingInputs);
-    if (result.lossTriggered || G.v1.protagonistKilled) {
+    const occurrence = { day, incidentId: inc.incidentId, culpritId };
+    const result = resolveTimingWindow(G, 'incident_resolve', occurrence);
+    const aftermath = resolveTimingWindow(G, 'post_incident_resolve', occurrence);
+    aggregated.executed.push(...result.executed, ...aftermath.executed);
+    aggregated.pendingInputs.push(...result.pendingInputs, ...aftermath.pendingInputs);
+    if (result.lossTriggered || aftermath.lossTriggered || G.v1.protagonistKilled) {
       aggregated.lossTriggered = true;
       break; // 败北则终止后续事件
     }

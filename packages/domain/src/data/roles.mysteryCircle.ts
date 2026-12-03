@@ -98,7 +98,7 @@ export const MC_ROLES: Record<string, RoleRecord> = {
       },
       {
         id: 'mc_fool_incident_recovery',
-        timing: 'incident_resolve',
+        timing: 'post_incident_resolve',
         mandatory: true,
         visibility: 'secret_cause',
         summary: { 'zh-CN': '担任当事人的事件完成结算后，移除该卡牌上所有的[不安]。' },

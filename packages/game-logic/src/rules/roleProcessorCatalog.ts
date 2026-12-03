@@ -18,6 +18,8 @@ import { factorHadCityKeyPersonDeathSnapshot } from './deathSnapshots';
 import { applyCharacterTokenDelta } from './ahrState';
 import { getEffectiveRoleId } from './ahrEffectiveRoles';
 import { applyCultistForbidIntrigueImmunity } from './cultistCardResolve';
+import { createPublicTimelineVisibility } from '../timeline/factVisibility';
+import { appendProjectedTimelineFact, buildTimelineCompatibilityMetadata } from '../timeline/legacyHistoryProjection';
 import {
   allAliveAtLocation,
   allOtherAliveAtLocation,
@@ -300,22 +302,35 @@ export const roleProcessors: RuleProcessor[] = [
     ruleId: 'mc_fool_incident_recovery',
     check(ctx) {
       const charId = ctx.characterId;
-      if (!charId) return ok(false);
-      if (ctx.G.v1.loopLost || ctx.G.v1.protagonistKilled) return ok(false);
-      const inc = ctx.incident;
-      if (!inc || inc.culpritId !== charId) return ok(false);
+      if (!charId || ctx.incident?.culpritId !== charId) return ok(false);
+      // A loss caused by this incident does not interrupt the same settlement.
       return ok(true, '愚者结算后移除自身所有不安');
     },
     execute(ctx) {
       const charId = ctx.characterId!;
       const c = ctx.G.v1.characters[charId];
-      if (!c) return;
-      const current = getCharVal(c, 'paranoia');
-      if (current > 0) {
-        addToken(c, 'paranoia', -current);
-        ctx.G.publicLog.push(`🧘 愚者平复：${cn(charId)} 移除所有不安`);
-        ctx.G.fullLog.push(`[身份能力] 愚者 ${cn(charId)} 事件后不安清零`);
-      }
+      const current = getToken(c, 'paranoia');
+      if (!c || current === 0) return;
+      addToken(c, 'paranoia', -current);
+      const summary = `📊 ${cn(charId)} 移除 ${current} 枚不安`;
+      appendProjectedTimelineFact(ctx.G, {
+        type: 'state_change',
+        source: { system: 'phase', id: 'incident-aftermath', phase: 'incidents' },
+        actor: null,
+        visibility: createPublicTimelineVisibility(),
+        payload: {
+          family: 'resolution',
+          type: 'state_change',
+          outcome: 'counter_removed',
+          summary,
+          changes: [{
+            targetType: 'character', targetId: charId, field: 'paranoia',
+            previousValue: current, nextValue: 0,
+          }],
+          metadata: buildTimelineCompatibilityMetadata({ publicLog: [summary] }),
+        },
+        gameTime: { phase: 'incidents', phaseStep: 'incident-aftermath' },
+      });
     },
   },
 

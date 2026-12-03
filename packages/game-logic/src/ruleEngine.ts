@@ -147,8 +147,8 @@ export function resolveTimingWindow(
   // 收集匹配时序的活跃规则
   let matched = (G.v1.activeRuleDefinitions || []).filter(r => r.timing === timing
     && !isDayScheduledCharacterOffBoard(G, r.characterId));
-  // incident_resolve 二次过滤：只执行当前事件对应的规则
-  if (timing === 'incident_resolve' && incident) {
+  // Incident timing windows only execute rules for the current occurrence.
+  if ((timing === 'incident_resolve' || timing === 'post_incident_resolve') && incident) {
     matched = matched.filter(r => !r.incidentId || r.incidentId === incident.incidentId);
   }
   if (matched.length === 0) return result;
