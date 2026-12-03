@@ -7,6 +7,8 @@
 | [大厅「剧本百科」](../../apps/tl-simulator/src/components/Lobby.tsx) | [百科弹窗](../../apps/tl-simulator/src/components/ScriptEncyclopediaModal.tsx)从[游戏注册表](../../packages/domain/src/modules/scripts.module.ts)按标题、编号、模组查询。它和游戏选剧本共用数据。 |
 | [独立剧本阅读／编辑器](../../apps/script-reader/index.html) | [本地服务](../../apps/script-reader/server.js)发现 `docs/game-knowledge/scripts/scripts-collection*.json`，也可以读取同目录的枚举映射。它不等于游戏已经能加载、执行这些剧本。 |
 
+手写的《传统合奏谋杀》有可核实的出处：当前实现对应 BakaFire 剧本设计手册中的平衡修订前稿，而非最终卡。见[版本核对（有剧透）](traditional-ensemble-murder.md)。
+
 ## 原电脑或备份里要找什么
 
 1. **优先找原版三份 JSON。** 完整路径为 `docs/game-knowledge/scripts/`，文件名是 `scripts-collection-1.json`、`scripts-collection-2.json`、`scripts-collection-en.json`。保留原文件、来源和日期，先在本地副本核验；不要用空数组伪装成已恢复。

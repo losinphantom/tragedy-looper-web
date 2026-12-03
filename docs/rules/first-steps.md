@@ -6,7 +6,7 @@
 
 - 大厅已有剧本百科，仓库也有独立阅读／编辑器。两者读取的数据不同，见[剧本恢复清单](script-corpus.md)。
 - 项目教程 [The First Script](../../packages/domain/src/data/scripts/firstSteps/firstScript.ts) 的注册 ID 是 `first_steps_sample`。它与 [BakaFire 的官方同名剧本（有剧透）][first] 不是同一份。项目的 [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts) 验证前者，不代表官方第一剧本已整局验收。
-- [Prevailing Secrecy（有剧透）][second] 是 Z-Man 基础版第二个 First Steps 剧本；作为下一份规则对照样本，不是已有的手写内置剧本。项目另一份手写剧本是基础悲剧的 [传统合奏谋杀](../../packages/domain/src/data/scripts/basicTragedy/traditionalEnsembleMurder.ts)。
+- [Prevailing Secrecy（有剧透）][second] 是 Z-Man 基础版第二个 First Steps 剧本；作为下一份规则对照样本，不是已有的手写内置剧本。项目另一份手写剧本《传统合奏谋杀》对应 BakaFire 手册的平衡修订前稿，见[版本核对（有剧透）](traditional-ensemble-murder.md)。
 - [剧本注册表](../../packages/domain/src/modules/scripts.module.ts) 引用两份中文、一份英文批量数据，注释记载批量 305 份、手写 2 份。当前分支未提交 `docs/game-knowledge/scripts/` 下这三份集合和枚举映射；不能把注释的 307 份当作公开分支的可用剧本数。优先从原始工作副本或备份恢复；正式恢复前不要提交空集合冒充原数据。
 - [社区剧本目录（有剧透）][catalog] 可供查找；其 [JSON 格式][schema] 与本项目的 [导入转换器](../../packages/domain/src/modules/scriptConverter.ts) 不是一套。若需要转换，先确认来源和再发布许可，再用少量剧本验证模组、特殊规则、角色与犯人映射，不直接覆盖原数据文件。
 
@@ -19,7 +19,7 @@
 | 流言四起 | 剧作家能力阶段可选任一地点放置 1 枚密谋；每轮一次，跳过不消耗。主角看到地点标记变化，不收到阴谋名。见[官方规则第 31 页][rumor]。 | [教程双客户端回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖跳过后隔天使用、无效目标、轮内限用、换轮恢复和信息可见性。 |
 | 巫女与巫师（奇异神话） | 巫女的 3 友好只在神社可用；零密谋仍可合法发动。巫师在合法结算后公开身份，之后由队长决定是否增加 1 Ex。见[官方《Cosmic Evil》第 16 页][spellcaster]。 | [三客户端联机回归](../../packages/game-logic/src/runtime/spellcasterGoodwill.test.ts)比较医院与神社、巫师与普通身份、公开前视图、重连及队长增加／不增加。 |
 | 男女学生的 2 友好能力 | 只可选择同区另一名学生，移除其 1 枚不安；无不安的合法目标结算为无变化。见[官方速查][doctor]和[官方补充说明][student]。 | [双客户端回归](../../packages/game-logic/src/runtime/studentGoodwill.test.ts)验证男女学生、零不安、无同区学生及成年犯人的触发门槛。 |
-| 转校生的 2 友好能力 | 从同区其他活人中选一位有密谋的角色，只将其 1 枚密谋换为 1 枚友好；不按不安筛选，也不改换目标。参见[项目角色规则](../../packages/domain/src/data/characterAbilities.ts)。 | [双客户端回归](../../packages/game-logic/src/runtime/transferStudentGoodwill.test.ts)覆盖多个合法目标、仅有不安、自己、尸体、跨区及没有合法目标。 |
+| 转校生的 2 友好能力 | 可以指定同区另一位活人。目标有密谋时，将该角色的 1 枚密谋换成 1 枚友好；零密谋也能合法发动，但不增加友好，不能换目标。见[作者答复的 FAQ 存档][transfer]。 | [双客户端回归](../../packages/game-logic/src/runtime/transferStudentGoodwill.test.ts)覆盖精准转换、零密谋不换目标、无同区活人不可发动，以及零效果仍触发巫师结算后续。 |
 | 医生的 2 友好能力 | 宣告时选择同区另一名活人和加／减 1 不安；目标没有不安时，移除不会改动其他角色或反而加不安。见[官方速查][doctor]。 | [双客户端回归](../../packages/game-logic/src/runtime/doctorGoodwill.test.ts)覆盖选择、空目标、零不安、跨区无效目标以及 Rei 的剧作家借用。 |
 | 班长的 2 友好能力（基础悲剧） | 每轮一次，从当前队长控制的牌组里选一张已用的限定行动牌，归还原牌组；不能代选，也不能回收另一位主角的个人牌。参见[班长速查][class-rep]和[规则书行动牌结算][used-cards]。 | [两人、三人与 Rei 联机回归](../../packages/game-logic/src/runtime/classRepGoodwill.test.ts)覆盖同名牌独立、无合法牌、共享牌组交接后再出牌及 Rei 的世界移动标记。 |
 | 刑警护卫 | 5 友好能力可选同区活人，也可选刑警自己。护卫只替实际持有者抵消一次死亡。Rei 的提线木偶例外时序见 [Observer’s Handbook Q12][guard]：抵消死亡仍会触发世界移动。 | [双客户端回归](../../packages/game-logic/src/runtime/policeGuard.test.ts)覆盖护卫自己／同区角色、拒绝跨区目标、以及 Rei 的护卫消耗与世界移动。 |
@@ -48,3 +48,4 @@
 [class-rep]: https://images-cdn.zmangames.com/us-east-1/filer_public/e8/94/e894f8fb-cc64-4bcb-81da-dbd244f87420/en-looper-summary.pdf#page=2
 [used-cards]: https://images.zmangames.com/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=22
 [spellcaster]: https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=16
+[transfer]: https://w.atwiki.jp/rooper/pages/15.html

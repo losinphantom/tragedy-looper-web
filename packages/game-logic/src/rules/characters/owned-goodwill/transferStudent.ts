@@ -1,4 +1,4 @@
-import { addToken } from '../../../utils/tokenHelpers';
+import { addToken, getToken } from '../../../utils/tokenHelpers';
 import {
   goodwillTargets,
   noGoodwillTargets,
@@ -13,9 +13,14 @@ export const transferStudentGoodwillHandlers: GoodwillHandlerRegistry = {
     const target = selectedTargets ? selectedTargets.target : candidates[0];
     if (!target || !candidates.includes(target)) return noGoodwillTargets();
 
-    addToken(G.v1.characters[target], 'intrigue', -1);
-    addToken(G.v1.characters[target], 'goodwill', 1);
-    G.publicLog.push(`📋 ${charId}（转校生）使用友好能力：${target} -1密谋 +1友好`);
+    const character = G.v1.characters[target];
+    if (getToken(character, 'intrigue') > 0) {
+      addToken(character, 'intrigue', -1);
+      addToken(character, 'goodwill', 1);
+      G.publicLog.push(`📋 ${charId}（转校生）使用友好能力：${target} -1密谋 +1友好`);
+    } else {
+      G.publicLog.push(`📋 ${charId}（转校生）使用友好能力：${target} 没有密谋可转换`);
+    }
     return goodwillTargets(target);
   },
 };

@@ -431,7 +431,7 @@ export const CHARACTER_ABILITIES: Record<string, AbilityRecord> = {
       timing: 'goodwill_window',
       mandatory: false,
       visibility: 'public_result',
-      summary: { 'zh-CN': '（2点）将同一区域另外1名角色身上的1枚密谋指示物替换为友好指示物。' }
+      summary: { 'zh-CN': '（2点）将同一区域另外1名角色身上的1枚密谋指示物替换为友好指示物。若目标没有密谋，也可发动，但不放置友好。' }
     }]
   },
   transfer_student_passive_delay: {

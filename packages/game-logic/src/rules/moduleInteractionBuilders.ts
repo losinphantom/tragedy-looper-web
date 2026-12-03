@@ -194,14 +194,13 @@ export function buildConspiracyTheoristTargetSlots(
 export function getTransferStudentGoodwillTargetIds(G: TragedyGameState, characterId: string): string[] {
   const character = G.v1.characters[characterId];
   if (!character?.alive) return [];
-  return getAliveCharacterIdsAtLocation(G, character.locationId, { excludeCharacterIds: [characterId] })
-    .filter(id => G.v1.characters[id].tokens.intrigue > 0);
+  return getAliveCharacterIdsAtLocation(G, character.locationId, { excludeCharacterIds: [characterId] });
 }
 
 export function buildTransferStudentGoodwillTargetSlots(G: TragedyGameState, characterId: string): TargetSlot[] {
   return [{
     slotId: 'target',
-    label: '选择有密谋的同区角色',
+    label: '选择同区另一名角色',
     kind: 'character',
     eligibleCharacterIds: getTransferStudentGoodwillTargetIds(G, characterId),
   }];
