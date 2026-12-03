@@ -91,6 +91,7 @@ export interface TargetSlot {
 }
 
 export interface PendingAbility {
+  origin?: 'night-timing';
   id: string;
   ruleId: string;
   characterId: string;  // 剧作家可见，主角不可见

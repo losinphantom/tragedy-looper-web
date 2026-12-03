@@ -1,5 +1,6 @@
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
+import { buildDayEndOptionalAbilities } from './phaseAbilityHandlers';
 /**
  * Game Moves — controlled player actions.
  *
@@ -2063,25 +2064,16 @@ const confirmAbility: Move<TragedyGameState> = (
 
   const ability = G.v1.pendingAbilities[idx];
   if (!canResolvePendingAbilityAtPhase(G, ability, ctx.phase || '')) return INVALID_MOVE;
-  const targetSlots = ability.targetSlots || [];
-
-  for (const slot of targetSlots) {
-    const selected = selectedTargets?.[slot.slotId];
-    if (!selected) return INVALID_MOVE;
-    if (slot.kind === 'location' && !slot.eligibleLocationIds?.includes(selected)) return INVALID_MOVE;
-    if (slot.kind === 'character' && !slot.eligibleCharacterIds?.includes(selected)) return INVALID_MOVE;
-    if (slot.kind === 'character_or_location') {
-      const charOk = slot.eligibleCharacterIds?.includes(selected);
-      const locOk = slot.eligibleLocationIds?.includes(selected);
-      if (!charOk && !locOk) return INVALID_MOVE;
-    }
-    if (slot.kind === 'token_type') {
-      if (!slot.eligibleTokenTypes?.includes(selected as any)) return INVALID_MOVE;
-    }
-    if (slot.kind === 'choice') {
-      if (!slot.eligibleChoices?.some(choice => choice.id === selected)) return INVALID_MOVE;
+  let targetSlots = ability.targetSlots || [];
+  if (ctx.phase === 'day_end' && !ability.mandatory) {
+    if (G.v1.pendingAbilities.some(pending => pending.mandatory)) return INVALID_MOVE;
+    if (ability.origin === 'night-timing') {
+      const available = buildDayEndOptionalAbilities(G).find(pending => pending.id === abilityId);
+      if (!available) return INVALID_MOVE;
+      targetSlots = available.targetSlots;
     }
   }
+  if (!validateSelectedTargetSlots(targetSlots, selectedTargets)) return INVALID_MOVE;
 
   // 执行能力
   const flowId = startTimelineFlow(G);
@@ -2269,6 +2261,18 @@ const confirmAbility: Move<TragedyGameState> = (
     clearPendingInteractions(G);
     events.setPhase('loop_end_check');
     return;
+  }
+
+  if (ctx.phase === 'day_end' && !G.v1.pendingAbilities.some(pending => pending.mandatory)) {
+    // Queue optional actions only after mandatory results are known. After an
+    // optional action, refresh only unspent choices against the current board.
+    const available = buildDayEndOptionalAbilities(G);
+    const unresolved = new Set(G.v1.pendingAbilities.map(pending => pending.id));
+    // Death-triggered follow-ups are enqueued by the effect that caused them,
+    // not by the night timing definitions. Keep those decisions intact.
+    const followUps = G.v1.pendingAbilities.filter(pending => pending.origin !== 'night-timing');
+    const timed = ability.mandatory ? available : available.filter(pending => unresolved.has(pending.id));
+    G.v1.pendingAbilities = [...followUps, ...timed];
   }
 
   // 检查阶段转换

@@ -93,6 +93,7 @@ function buildPendingAbilitiesForTiming(
     if (!check.triggered) continue;
 
     pending.push({
+      ...(timing === 'day_end' ? { origin: 'night-timing' as const } : {}),
       id: `${rule.ruleId}:${rule.characterId || 'global'}`,
       ruleId: rule.ruleId,
       characterId: rule.characterId || '',
@@ -124,10 +125,8 @@ function buildMastermindPendingAbilities(
   return pending;
 }
 
-function buildDayEndPendingAbilities(
-  G: TragedyGameState,
-): typeof G.v1.pendingAbilities {
-  return buildPendingAbilitiesForTiming(G, 'day_end', 'day_end');
+export function buildDayEndOptionalAbilities(G: TragedyGameState): typeof G.v1.pendingAbilities {
+  return buildPendingAbilitiesForTiming(G, 'day_end', 'day_end').filter(ability => !ability.mandatory);
 }
 
 function dispatchTiming(G: TragedyGameState, timing: string): void {
@@ -201,7 +200,9 @@ export function beginDayEndPhase(
     manualPrompt(G, 'day_end');
   }
 
-  queuePendingAbilities(G, buildDayEndPendingAbilities(G), 'day_end');
+  const pending = buildPendingAbilitiesForTiming(G, 'day_end', 'day_end');
+  const mandatory = pending.filter(ability => ability.mandatory);
+  queuePendingAbilities(G, mandatory.length > 0 ? mandatory : pending, 'day_end');
 }
 
 export function runEndOfLastDayTiming(G: TragedyGameState): void {
