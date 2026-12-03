@@ -5,7 +5,7 @@ import { getToken } from '../../../utils/tokenHelpers';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { getGoodwillActivationValue } from '../../ahrTokenSemantics';
 import { isBackWorld } from '../../ahrWorldShift';
-import { buildDoctorGoodwillTargetSlots } from '../../moduleInteractionBuilders';
+import { buildClassRepGoodwillTargetSlots, buildDoctorGoodwillTargetSlots } from '../../moduleInteractionBuilders';
 import {
   type ModuleGoodwillTargetSlotBuilder,
   type ModuleGoodwillTraitOverrideHook,
@@ -130,6 +130,8 @@ function buildPuppetizedGoodwillTargetSlots(
   if (!character || !character.alive) return [];
 
   switch (abilityId) {
+    case 'class_rep_gw2':
+      return buildClassRepGoodwillTargetSlots(G);
     case 'doctor_gw2':
       return buildDoctorGoodwillTargetSlots({ G, characterId, ruleId: abilityId });
     case 'miko_gw5':
@@ -294,6 +296,7 @@ export const anotherHorizonRevisedPendingGoodwillCollectors: ModulePendingGoodwi
         if (!canQueuePuppetizedGoodwillAbility(G, charId, ability.id)) continue;
 
         const targetSlots = buildPuppetizedGoodwillTargetSlots(G, charId, ability.id);
+        if (ability.id === 'class_rep_gw2' && !targetSlots[0]?.eligibleChoices?.length) continue;
         if ((ability.id === 'doctor_gw2' || ability.id === 'miko_gw5' || ability.id === 'nurse_gw2')
           && targetSlots[0]?.eligibleCharacterIds?.length === 0) {
           continue;

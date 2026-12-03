@@ -1,3 +1,4 @@
+import { buildClassRepGoodwillTargetSlots } from './rules/moduleInteractionBuilders';
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 import { buildDayEndOptionalAbilities } from './phaseAbilityHandlers';
@@ -2064,7 +2065,9 @@ const confirmAbility: Move<TragedyGameState> = (
 
   const ability = G.v1.pendingAbilities[idx];
   if (!canResolvePendingAbilityAtPhase(G, ability, ctx.phase || '')) return INVALID_MOVE;
-  let targetSlots = ability.targetSlots || [];
+  let targetSlots = ability.abilityId === 'class_rep_gw2'
+    ? buildClassRepGoodwillTargetSlots(G)
+    : ability.targetSlots || [];
   if (ctx.phase === 'day_end' && !ability.mandatory) {
     if (G.v1.pendingAbilities.some(pending => pending.mandatory)) return INVALID_MOVE;
     if (ability.origin === 'night-timing') {
@@ -2754,7 +2757,13 @@ const resolveAbility: Move<TragedyGameState> = (
     if (!allowed) return INVALID_MOVE; // 不允许拒绝
   }
 
-  const declaredTargetSlots = announcedAbility?.targetSlots || [];
+  const declaredTargetSlots = abilityId === 'class_rep_gw2'
+    ? buildClassRepGoodwillTargetSlots(G)
+    : announcedAbility?.targetSlots || [];
+  if (allowed && abilityId === 'class_rep_gw2'
+    && !validateSelectedTargetSlots(declaredTargetSlots, goodwillInteraction.currentDeclaration.selectedTargets)) {
+    return INVALID_MOVE;
+  }
   const publicFocusTarget = getPublicGoodwillFocusTarget(
     G,
     declaredTargetSlots,

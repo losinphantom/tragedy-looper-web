@@ -1,4 +1,3 @@
-import { getActionDeckIdsForSeat } from '../../playerConfig';
 /**
  * Goodwill Ability Resolver — 友好能力结算引擎
  *
@@ -10,11 +9,10 @@ import { getActionDeckIdsForSeat } from '../../playerConfig';
 
 import type { TragedyGameState } from '../../game';
 import { CHARACTERS, findRoleById, getRoleById } from '@tragedy/domain';
-import { getCard } from '../../data/cardService';
 import { getHopeOverrideIgnoreGoodwill } from '../../utils/effectiveValues';
 import { getGoodwillActivationValue } from '../../rules/ahrTokenSemantics';
 import { getEffectiveRoleId } from '../../rules/ahrEffectiveRoles';
-import { getDoctorGoodwillTargetIds, getStudentGoodwillTargetIds } from '../../rules/moduleInteractionBuilders';
+import { getClassRepRecoverableCards, getDoctorGoodwillTargetIds, getStudentGoodwillTargetIds } from '../../rules/moduleInteractionBuilders';
 import { resolveModuleGoodwillTrait } from '../../rules/moduleGoodwill';
 
 // ── 免疫友好拒绝的能力 ID ────────────────────────────────────────────────────
@@ -76,20 +74,6 @@ export interface EligibleAbility {
   summary: string;
 }
 
-function hasRecoverableLeaderOncePerLoopCard(G: TragedyGameState): boolean {
-  const leaderSeat = G.v1.leader || '1';
-  const usedOncePerLoop = G.board?.usedOncePerLoopCards || [];
-  const decks = getActionDeckIdsForSeat(G, leaderSeat);
-  if (usedOncePerLoop.some(key => decks.includes(key.split(':', 1)[0]))) {
-    return true;
-  }
-  return G.v1.playedCards.some((pc) => {
-    if (pc.playedBySeat !== leaderSeat) return false;
-    const cardDef = getCard(pc.cardTemplateId);
-    return !!cardDef?.oncePerLoop;
-  });
-}
-
 export function isOncePerLoopGoodwillAbility(charId: string, abilityId: string): boolean {
   const abilityDef = CHARACTERS[charId]?.goodwillAbilities.find(ability => ability.id === abilityId);
   if (!abilityDef) return false;
@@ -112,7 +96,7 @@ export function collectEligibleAbilities(G: TragedyGameState): EligibleAbility[]
     for (const ability of charDef.goodwillAbilities) {
       if (ability.timing !== 'goodwill_window') continue;
 
-      if (ability.id === 'class_rep_gw2' && !hasRecoverableLeaderOncePerLoopCard(G)) {
+      if (ability.id === 'class_rep_gw2' && getClassRepRecoverableCards(G).length === 0) {
         continue;
       }
 

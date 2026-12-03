@@ -18,6 +18,7 @@
 | 流言四起 | 剧作家能力阶段可选任一地点放置 1 枚密谋；每轮一次，跳过不消耗。主角看到地点标记变化，不收到阴谋名。见[官方规则第 31 页][rumor]。 | [教程双客户端回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖跳过后隔天使用、无效目标、轮内限用、换轮恢复和信息可见性。 |
 | 男女学生的 2 友好能力 | 只可选择同区另一名学生，移除其 1 枚不安；无不安的合法目标结算为无变化。见[官方速查][doctor]和[官方补充说明][student]。 | [双客户端回归](../../packages/game-logic/src/runtime/studentGoodwill.test.ts)验证男女学生、零不安、无同区学生及成年犯人的触发门槛。 |
 | 医生的 2 友好能力 | 宣告时选择同区另一名活人和加／减 1 不安；目标没有不安时，移除不会改动其他角色或反而加不安。见[官方速查][doctor]。 | [双客户端回归](../../packages/game-logic/src/runtime/doctorGoodwill.test.ts)覆盖选择、空目标、零不安、跨区无效目标以及 Rei 的剧作家借用。 |
+| 班长的 2 友好能力（基础悲剧） | 每轮一次，从当前队长控制的牌组里选一张已用的限定行动牌，归还原牌组；不能代选，也不能回收另一位主角的个人牌。参见[班长速查][class-rep]和[规则书行动牌结算][used-cards]。 | [两人、三人与 Rei 联机回归](../../packages/game-logic/src/runtime/classRepGoodwill.test.ts)覆盖同名牌独立、无合法牌、共享牌组交接后再出牌及 Rei 的世界移动标记。 |
 | 刑警护卫 | 5 友好能力可选同区活人，也可选刑警自己。护卫只替实际持有者抵消一次死亡。Rei 的提线木偶例外时序见 [Observer’s Handbook Q12][guard]：抵消死亡仍会触发世界移动。 | [双客户端回归](../../packages/game-logic/src/runtime/policeGuard.test.ts)覆盖护卫自己／同区角色、拒绝跨区目标、以及 Rei 的护卫消耗与世界移动。 |
 | 夜间能力顺序 | 先确认强制能力，再按结算后的状态提供可选能力。杀人狂只计算同区其他活人；被杀角色不能继续发动普通夜间能力。见[官方时序][priority]与[杀人狂条款][friend]。 | [双客户端回归](../../packages/game-logic/src/runtime/nightOrder.test.ts)覆盖尸体不占邻居名额、两名活邻居、以及仍符合条件的可选能力可以保留或跳过。 |
 | 隐藏夜间能力 | 可选能力不发动时，主角不能从额外的公开操作、视图、日志得知有隐藏能力可选。要另看真正发动后应公开的效果；不能隐藏公共结果。 | [联机视图、日志及重连回归](../../packages/game-logic/src/runtime/nightPrivacy.test.ts)。不保证玩家无法从真人思考时长推断。 |
@@ -40,3 +41,6 @@
 [guard]: https://tesera.ru/images/items/2034082/Observer%27s%20Handbook.pdf#page=17
 [doctor]: https://images-cdn.zmangames.com/us-east-1/filer_public/e8/94/e894f8fb-cc64-4bcb-81da-dbd244f87420/en-looper-summary.pdf#page=1
 [student]: https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=16
+
+[class-rep]: https://images-cdn.zmangames.com/us-east-1/filer_public/e8/94/e894f8fb-cc64-4bcb-81da-dbd244f87420/en-looper-summary.pdf#page=2
+[used-cards]: https://images.zmangames.com/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=22

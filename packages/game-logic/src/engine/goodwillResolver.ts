@@ -69,6 +69,8 @@ export function resolveGoodwillPhase(G: TragedyGameState): void {
   }
 
   for (const ability of eligible) {
+    // This sandbox has no player choice; don't select a limited card on the Leader's behalf.
+    if (ability.abilityId === 'class_rep_gw2') continue;
     const trait = getGoodwillTrait(G, ability.charId);
     const immune = isImmuneToRejection(ability.abilityId);
 

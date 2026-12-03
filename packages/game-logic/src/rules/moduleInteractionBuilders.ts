@@ -4,6 +4,31 @@ import type { TargetSlot, TragedyGameState } from '../game';
 import type { ModuleAbilityTargetSlotContext } from './moduleInteraction';
 import { getEffectiveRoleId } from './ahrEffectiveRoles';
 import { getMovementDestination } from '../data/boardGraph';
+import { getCard, getCardLabel } from '../data/cardService';
+import { getActionDeckIdsForSeat } from '../playerConfig';
+
+export function getClassRepRecoverableCards(G: TragedyGameState) {
+  const decks = getActionDeckIdsForSeat(G, G.v1.leader);
+  return G.board.usedOncePerLoopCards.flatMap(lockKey => {
+    const [deckId, cardTemplateId] = lockKey.split(':', 2);
+    const card = getCard(cardTemplateId);
+    return decks.includes(deckId) && card?.owner === 'protagonist' && card.oncePerLoop
+      ? [{ lockKey, deckId, cardTemplateId }]
+      : [];
+  });
+}
+
+export function buildClassRepGoodwillTargetSlots(G: TragedyGameState): TargetSlot[] {
+  return [{
+    slotId: 'card',
+    label: '选择要回收的限定行动牌',
+    kind: 'choice',
+    eligibleChoices: getClassRepRecoverableCards(G).map(({ lockKey, deckId, cardTemplateId }) => ({
+      id: lockKey,
+      label: `牌组 ${deckId} · ${getCardLabel(cardTemplateId)}`,
+    })),
+  }];
+}
 
 function isAhrIllusionProtected(G: TragedyGameState, characterId: string): boolean {
   return G.scriptOpen?.tragedySetId === 'another_horizon_revised'
@@ -484,6 +509,8 @@ export function buildGenericGoodwillTargetSlots(
         eligibleCharacterIds,
       }];
     }
+    case 'class_rep_gw2':
+      return buildClassRepGoodwillTargetSlots(G);
     case 'doctor_gw2':
       return buildDoctorGoodwillTargetSlots({ G, characterId, ruleId });
     case 'police_gw5': {

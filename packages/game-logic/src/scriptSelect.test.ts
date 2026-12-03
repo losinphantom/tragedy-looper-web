@@ -2534,6 +2534,7 @@ describe('script playability gate', () => {
     (moves.confirmAbility as any)(
       { G, ctx: { phase: 'mastermind_abilities' }, events: { endPhase: vi.fn() }, playerID: '0' },
       puppetAbility!.id,
+      { card: '1:protagonist_goodwill_plus_2' },
     );
 
     expect(G.seatHands['1']).toContain('protagonist_goodwill_plus_2');
@@ -6733,7 +6734,7 @@ describe('script playability gate', () => {
       },
     };
 
-    executeGoodwillAbility(G, 'class_rep', 'class_rep_gw2');
+    executeGoodwillAbility(G, 'class_rep', 'class_rep_gw2', { card: '1:protagonist_goodwill_plus_2' });
 
     expect(G.v1.ex.gauge).toBe(0);
     expect(G.v1.loopState.abilityUsage.__ahr_world_shift_today?.usedToday).toBe(true);
