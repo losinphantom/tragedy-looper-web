@@ -4,6 +4,7 @@
 
 ## 剧本与资料
 
+- 大厅已有剧本百科，仓库也有独立阅读／编辑器。两者读取的数据不同，见[剧本恢复清单](script-corpus.md)。
 - 项目教程 [The First Script](../../packages/domain/src/data/scripts/firstSteps/firstScript.ts) 的注册 ID 是 `first_steps_sample`。它与 [BakaFire 的官方同名剧本（有剧透）][first] 不是同一份。项目的 [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts) 验证前者，不代表官方第一剧本已整局验收。
 - [Prevailing Secrecy（有剧透）][second] 是 Z-Man 基础版第二个 First Steps 剧本；作为下一份规则对照样本，不是已有的手写内置剧本。项目另一份手写剧本是基础悲剧的 [传统合奏谋杀](../../packages/domain/src/data/scripts/basicTragedy/traditionalEnsembleMurder.ts)。
 - [剧本注册表](../../packages/domain/src/modules/scripts.module.ts) 引用两份中文、一份英文批量数据，注释记载批量 305 份、手写 2 份。当前分支未提交 `docs/game-knowledge/scripts/` 下这三份集合和枚举映射；不能把注释的 307 份当作公开分支的可用剧本数。优先从原始工作副本或备份恢复；正式恢复前不要提交空集合冒充原数据。
