@@ -1,4 +1,4 @@
-export type GoodwillInteractionPhase = 'idle' | 'leader_choosing' | 'mastermind_resolving' | 'done';
+export type GoodwillInteractionPhase = 'idle' | 'leader_choosing' | 'mastermind_resolving' | 'spellcaster_choice' | 'done';
 
 export type PhaseAdvanceAction = 'advancePhase' | 'finishAbilities' | 'skipAllAbilities';
 
@@ -71,6 +71,7 @@ export function getManualPhaseAdvanceDecision(
   if (!canPhaseAdvanceViaMove(phase)) return disabledAdvanceDecision();
 
   if (phase === 'goodwill_window') {
+    if (input.goodwillInteractionPhase === 'spellcaster_choice') return disabledAdvanceDecision();
     if (input.isLeader && !input.isMastermind) {
       if (input.goodwillInteractionPhase === 'leader_choosing') {
         return {

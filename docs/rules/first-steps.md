@@ -16,6 +16,7 @@
 | 事件触发与执行 | 谋杀条件满足但没有合法目标时，仍记录事件发生；不凭空生成目标。Increasing Unease 的两部分应由不同人物承受；没有合法第二人时可只执行第一部分。 | [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖无目标谋杀；[事件目标验证](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖 Increasing Unease。不等于官方第一剧本已验收。 |
 | 两人、三人主角牌组 | 每副物理牌组独立计算出牌与限用；两人局由一位主角操作三副，三人局第三副由当日队长操作。见[规则书双人／三人变体][players]。 | [两人教程对局](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)与[三人平行／顺序出牌](../../packages/game-logic/src/runtime/threePlayerMatch.test.ts)。不是浏览器操作验收。 |
 | 流言四起 | 剧作家能力阶段可选任一地点放置 1 枚密谋；每轮一次，跳过不消耗。主角看到地点标记变化，不收到阴谋名。见[官方规则第 31 页][rumor]。 | [教程双客户端回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖跳过后隔天使用、无效目标、轮内限用、换轮恢复和信息可见性。 |
+| 巫女与巫师（奇异神话） | 巫女的 3 友好只在神社可用；零密谋仍可合法发动。巫师在合法结算后公开身份，之后由队长决定是否增加 1 Ex。见[官方《Cosmic Evil》第 16 页][spellcaster]。 | [三客户端联机回归](../../packages/game-logic/src/runtime/spellcasterGoodwill.test.ts)比较医院与神社、巫师与普通身份、公开前视图、重连及队长增加／不增加。 |
 | 男女学生的 2 友好能力 | 只可选择同区另一名学生，移除其 1 枚不安；无不安的合法目标结算为无变化。见[官方速查][doctor]和[官方补充说明][student]。 | [双客户端回归](../../packages/game-logic/src/runtime/studentGoodwill.test.ts)验证男女学生、零不安、无同区学生及成年犯人的触发门槛。 |
 | 医生的 2 友好能力 | 宣告时选择同区另一名活人和加／减 1 不安；目标没有不安时，移除不会改动其他角色或反而加不安。见[官方速查][doctor]。 | [双客户端回归](../../packages/game-logic/src/runtime/doctorGoodwill.test.ts)覆盖选择、空目标、零不安、跨区无效目标以及 Rei 的剧作家借用。 |
 | 班长的 2 友好能力（基础悲剧） | 每轮一次，从当前队长控制的牌组里选一张已用的限定行动牌，归还原牌组；不能代选，也不能回收另一位主角的个人牌。参见[班长速查][class-rep]和[规则书行动牌结算][used-cards]。 | [两人、三人与 Rei 联机回归](../../packages/game-logic/src/runtime/classRepGoodwill.test.ts)覆盖同名牌独立、无合法牌、共享牌组交接后再出牌及 Rei 的世界移动标记。 |
@@ -44,3 +45,4 @@
 
 [class-rep]: https://images-cdn.zmangames.com/us-east-1/filer_public/e8/94/e894f8fb-cc64-4bcb-81da-dbd244f87420/en-looper-summary.pdf#page=2
 [used-cards]: https://images.zmangames.com/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=22
+[spellcaster]: https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=16

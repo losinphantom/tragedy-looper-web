@@ -103,7 +103,7 @@ export interface PendingAbility {
   targetSlots: TargetSlot[];
 }
 
-export type GoodwillInteractionPhase = 'idle' | 'leader_choosing' | 'mastermind_resolving' | 'done';
+export type GoodwillInteractionPhase = 'idle' | 'leader_choosing' | 'mastermind_resolving' | 'spellcaster_choice' | 'done';
 
 export interface GoodwillEligibleAbility {
   characterId: string;
@@ -545,7 +545,7 @@ function filterForPlayer(
       const declaration = interaction.currentDeclaration;
       return {
         ...interaction,
-        actorSeat: '0',
+        actorSeat: interaction.phase === 'spellcaster_choice' ? G.v1.leader : '0',
         sourceId: undefined,
         eligibleAbilities: [],
         currentDeclaration: null,

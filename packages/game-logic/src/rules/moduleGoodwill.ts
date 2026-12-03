@@ -10,9 +10,11 @@ export interface ModuleGoodwillResolutionContext {
   targetedCharacterIds?: string[];
 }
 
+export type GoodwillFollowUp = 'spellcaster_ex';
+
 export type ModuleGoodwillResolutionHook = (
   ctx: ModuleGoodwillResolutionContext,
-) => void;
+) => GoodwillFollowUp | void;
 
 export type ModuleGoodwillTrait = 'must_reject' | 'can_reject' | 'must_allow';
 
@@ -64,12 +66,14 @@ function getActiveGoodwillManifests(G: TragedyGameState) {
 
 export function runModuleGoodwillAfterResolveHooks(
   ctx: ModuleGoodwillResolutionContext,
-): void {
+): GoodwillFollowUp | undefined {
+  let followUp: GoodwillFollowUp | undefined;
   for (const manifest of getActiveGoodwillManifests(ctx.G)) {
     for (const hook of manifest.goodwillHooks?.afterResolve ?? []) {
-      hook(ctx);
+      followUp = hook(ctx) || followUp;
     }
   }
+  return followUp;
 }
 
 export function resolveModuleGoodwillTrait(

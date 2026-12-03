@@ -75,7 +75,8 @@ export function buildRuntimeInteractions(
     interactions.push({
       id: `goodwill:${G.v1.goodwillInteraction.phase}`,
       kind: 'goodwill',
-      actorSeat: G.v1.goodwillInteraction.phase === 'leader_choosing' ? G.v1.leader : '0',
+      actorSeat: G.v1.goodwillInteraction.phase === 'leader_choosing' || G.v1.goodwillInteraction.phase === 'spellcaster_choice'
+        ? G.v1.leader : '0',
       phase: G.v1.goodwillInteraction.phase,
       blocking: G.v1.goodwillInteraction.phase !== 'done',
       sourceId: G.v1.goodwillInteraction.phase,

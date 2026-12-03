@@ -30,6 +30,25 @@ export const GoodwillInteractionPanel: React.FC<GoodwillInteractionPanelProps> =
     return null;
   }
 
+  if (panel.phase === 'spellcaster_choice') {
+    return (
+      <div className="rounded-xl border border-pink-500/60 bg-pink-950/10 p-3">
+        <p className="text-xs font-bold text-pink-200">巫师已公开</p>
+        <p className="my-2 text-xs text-slate-300">
+          {isLeader && !isMastermind ? '是否使 Ex 槽增加 1？' : '等待队长决定是否增加 Ex 槽。'}
+        </p>
+        {isLeader && !isMastermind && (
+          <div className="flex gap-2">
+            <button type="button" className="rounded bg-pink-700 px-3 py-2 text-xs text-white"
+              onClick={() => interactionMoves.chooseSpellcasterEx(true)}>增加 1</button>
+            <button type="button" className="rounded border border-pink-800 px-3 py-2 text-xs text-pink-200"
+              onClick={() => interactionMoves.chooseSpellcasterEx(false)}>不增加</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const declarationAbility = panel.currentDeclaration
     ? panel.eligibleAbilities.find(
         (ability) => ability.characterId === panel.currentDeclaration?.characterId

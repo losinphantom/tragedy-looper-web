@@ -3,6 +3,7 @@ import { getCharLabel, getTokenTypeLabel, LOCATION_LABELS_MAP } from '../boardHe
 export type SidebarInteractionMoves = {
   declareAbility: (characterId: string, abilityId: string, targets: Record<string, string>) => void;
   resolveAbility: (allowed: boolean) => void;
+  chooseSpellcasterEx: (increase: boolean) => void;
   confirmLoopResult: (reasonId?: string, outcomeId?: string) => void;
   resolveIncident: (interactionId: string, triggered: boolean, targets?: Record<string, string>) => void;
   chooseButterflyToken: (token: 'goodwill' | 'paranoia' | 'intrigue') => void;

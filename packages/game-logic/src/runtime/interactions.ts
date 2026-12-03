@@ -113,7 +113,8 @@ export function buildGoodwillInteraction(
   return {
     id: `goodwill:${state.phase}`,
     kind: 'goodwill',
-    actorSeat: state.phase === 'leader_choosing' ? G.v1.leader : '0',
+    actorSeat: state.phase === 'leader_choosing' || state.phase === 'spellcaster_choice'
+      ? G.v1.leader : '0',
     phase: state.phase,
     blocking: state.phase !== 'done',
     sourceId: state.phase,

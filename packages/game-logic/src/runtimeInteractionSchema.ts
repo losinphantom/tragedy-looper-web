@@ -30,6 +30,7 @@ const GoodwillInteractionPhaseSchema = z.enum([
   'idle',
   'leader_choosing',
   'mastermind_resolving',
+  'spellcaster_choice',
   'done',
 ]);
 

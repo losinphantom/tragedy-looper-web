@@ -30,6 +30,11 @@ export function buildClassRepGoodwillTargetSlots(G: TragedyGameState): TargetSlo
   }];
 }
 
+export function canUseShrineMaidenThreeGoodwill(G: TragedyGameState, characterId: string): boolean {
+  const character = G.v1.characters[characterId];
+  return !!character?.alive && character.locationId === 'shrine';
+}
+
 function isAhrIllusionProtected(G: TragedyGameState, characterId: string): boolean {
   return G.scriptOpen?.tragedySetId === 'another_horizon_revised'
     && getEffectiveRoleId(G, characterId) === 'illusion'

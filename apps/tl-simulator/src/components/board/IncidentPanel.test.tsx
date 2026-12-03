@@ -31,7 +31,7 @@ function renderPanels(targets: string[]) {
       bfToken={null}
       setBfToken={noop}
       interactionMoves={{
-        declareAbility: noop, resolveAbility: noop, confirmLoopResult: noop,
+        declareAbility: noop, resolveAbility: noop, chooseSpellcasterEx: noop, confirmLoopResult: noop,
         resolveIncident: noop, chooseButterflyToken: noop,
       }}
     />),

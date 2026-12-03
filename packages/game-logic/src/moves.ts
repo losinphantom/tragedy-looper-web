@@ -1,4 +1,4 @@
-import { buildClassRepGoodwillTargetSlots } from './rules/moduleInteractionBuilders';
+import { buildClassRepGoodwillTargetSlots, canUseShrineMaidenThreeGoodwill } from './rules/moduleInteractionBuilders';
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 import { buildDayEndOptionalAbilities } from './phaseAbilityHandlers';
@@ -45,7 +45,7 @@ import {
   markAbilityUsed,
 } from './engine/goodwillResolver';
 import { validatePlayCard, validateRecallCard } from './action-cards';
-import { applyIncidentExDelta, configureExForSet } from './rules/incidentEx';
+import { applyIncidentExDelta, configureExForSet, ensureExState } from './rules/incidentEx';
 import {
   getModuleIncidentRequiredSlotIds,
   isModuleCrossPhaseAbility,
@@ -2686,6 +2686,7 @@ const declareAbility: Move<TragedyGameState> = (
     a => a.characterId === characterId && a.abilityId === abilityId && !a.used
   );
   if (!ability) return INVALID_MOVE;
+  if (abilityId === 'miko_gw3' && !canUseShrineMaidenThreeGoodwill(G, characterId)) return INVALID_MOVE;
   const relevantTargetSlots = getRelevantGoodwillTargetSlots(ability.targetSlots || [], selectedTargets);
   if (!validateSelectedTargetSlots(relevantTargetSlots, selectedTargets)) return INVALID_MOVE;
 
@@ -2741,6 +2742,7 @@ const resolveAbility: Move<TragedyGameState> = (
   if (!goodwillInteraction.currentDeclaration) return INVALID_MOVE;
 
   const { characterId, abilityId } = goodwillInteraction.currentDeclaration;
+  if (abilityId === 'miko_gw3' && !canUseShrineMaidenThreeGoodwill(G, characterId)) return INVALID_MOVE;
   const announcedAbility = goodwillInteraction.eligibleAbilities.find(
     a => a.characterId === characterId && a.abilityId === abilityId,
   );
@@ -2776,9 +2778,11 @@ const resolveAbility: Move<TragedyGameState> = (
   const flowId = `goodwill:${G.loopIndex}:${G.day}:${characterId}:${abilityId}`;
   const causedByFactId = getLatestFactIdForFlow(G, flowId);
 
+  let spellcasterChoice = false;
   if (allowed) {
     const goodwillSnapshot = snapshotGameState(G);
-    executeGoodwillAbility(G, characterId, abilityId, goodwillInteraction.currentDeclaration.selectedTargets);
+    const result = executeGoodwillAbility(G, characterId, abilityId, goodwillInteraction.currentDeclaration.selectedTargets);
+    spellcasterChoice = result.followUp === 'spellcaster_ex';
     const publicFact = appendProjectedTimelineFact(G, {
       type: 'ability_resolved',
       flowId,
@@ -2854,6 +2858,15 @@ const resolveAbility: Move<TragedyGameState> = (
       },
     });
     emitAbilityResolveEffects(G, flowId, ctx.phase || undefined, goodwillSnapshot);
+    if (spellcasterChoice) {
+      appendMoveResolutionFact({
+        G, sourceId: 'resolveAbility', flowId, phase: ctx.phase || undefined,
+        phaseStep: 'spellcaster-revealed',
+        outcome: 'spellcaster_revealed',
+        summary: `${getLocalizedTerm(characterId)} 的身份公开为巫师`,
+        visibility: createPublicTimelineVisibility(),
+      });
+    }
   } else {
     const publicFact = appendProjectedTimelineFact(G, {
       type: 'ability_resolved',
@@ -2941,12 +2954,28 @@ const resolveAbility: Move<TragedyGameState> = (
   );
   if (abilityEntry) abilityEntry.used = true;
 
-  // 返回队长选择
-  const hasUnused = goodwillInteraction.eligibleAbilities.some(a => !a.used);
+  if (spellcasterChoice) {
+    const nextState = {
+      phase: 'spellcaster_choice' as const,
+      eligibleAbilities: goodwillInteraction.eligibleAbilities,
+      currentDeclaration: goodwillInteraction.currentDeclaration,
+    };
+    G.v1.goodwillInteraction = nextState;
+    setPendingGoodwillInteraction(G, buildGoodwillInteraction(G, nextState));
+    return;
+  }
+  finishGoodwillResolution(G, goodwillInteraction.eligibleAbilities);
+};
+
+function finishGoodwillResolution(
+  G: TragedyGameState,
+  eligibleAbilities: TragedyGameState['v1']['goodwillInteraction']['eligibleAbilities'],
+): void {
+  const hasUnused = eligibleAbilities.some(a => !a.used);
   if (hasUnused) {
     const nextState = {
       phase: 'leader_choosing' as const,
-      eligibleAbilities: goodwillInteraction.eligibleAbilities,
+      eligibleAbilities,
       currentDeclaration: null,
     };
     G.v1.goodwillInteraction = nextState;
@@ -2954,11 +2983,37 @@ const resolveAbility: Move<TragedyGameState> = (
   } else {
     G.v1.goodwillInteraction = {
       phase: 'done',
-      eligibleAbilities: goodwillInteraction.eligibleAbilities,
+      eligibleAbilities,
       currentDeclaration: null,
     };
     clearPendingInteractions(G);
   }
+}
+
+const chooseSpellcasterEx: Move<TragedyGameState> = ({ G, ctx, playerID }, increase: boolean) => {
+  if (!playerID || playerID !== G.v1.leader || ctx.phase !== 'goodwill_window') return INVALID_MOVE;
+  const interaction = getPendingGoodwillInteraction(G);
+  if (interaction?.phase !== 'spellcaster_choice' || !interaction.currentDeclaration
+    || typeof increase !== 'boolean') return INVALID_MOVE;
+
+  const { characterId, abilityId } = interaction.currentDeclaration;
+  const ex = ensureExState(G);
+  if (increase) {
+    ex.gauge += 1;
+    ex.changedThisLoop = true;
+  }
+  const summary = increase ? '🔮 队长选择使 Ex 槽增加 1' : '🔮 队长选择不增加 Ex 槽';
+  appendMoveResolutionFact({
+    G, sourceId: 'chooseSpellcasterEx',
+    flowId: `goodwill:${G.loopIndex}:${G.day}:${characterId}:${abilityId}`,
+    phase: ctx.phase,
+    phaseStep: 'spellcaster-ex-choice',
+    outcome: increase ? 'spellcaster_ex_increased' : 'spellcaster_ex_declined',
+    summary,
+    visibility: createPublicTimelineVisibility(),
+    compatibility: { publicLog: [summary] },
+  });
+  finishGoodwillResolution(G, interaction.eligibleAbilities);
 };
 
 // ── skipAllAbilities: 队长放弃所有友好能力 ────────────────────────────────────
@@ -3728,6 +3783,7 @@ export const moves = {
   finishAbilities,
   declareAbility,
   resolveAbility,
+  chooseSpellcasterEx,
   skipAllAbilities,
   resolveIncident,
   confirmIncidentsComplete,

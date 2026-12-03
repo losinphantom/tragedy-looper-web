@@ -8,7 +8,7 @@
 import { CHARACTERS } from '@tragedy/domain';
 import type { TragedyGameState } from '../game';
 import { applyWmGoodwillRefusalEx } from '../rules/incidentEx';
-import { runModuleGoodwillAfterResolveHooks } from '../rules/moduleGoodwill';
+import { runModuleGoodwillAfterResolveHooks, type GoodwillFollowUp } from '../rules/moduleGoodwill';
 import { characterOwnedGoodwillHandlers } from './goodwill';
 import {
   collectEligibleAbilities,
@@ -20,6 +20,7 @@ import type { GoodwillSelectedTargets } from './goodwill/types';
 import { getEffectiveRoleId } from '../rules/ahrEffectiveRoles';
 import { addToken } from '../utils/tokenHelpers';
 import { applyCharacterTokenDelta } from '../rules/ahrState';
+import { canUseShrineMaidenThreeGoodwill } from '../rules/moduleInteractionBuilders';
 import { getCharacterLabel } from '../data/translationService';
 
 export type {
@@ -39,7 +40,10 @@ export function executeGoodwillAbility(
   charId: string,
   abilityId: string,
   selectedTargets?: GoodwillSelectedTargets,
-): { targetedCharacterIds: string[] } {
+): { targetedCharacterIds: string[]; followUp?: GoodwillFollowUp } {
+  if (abilityId === 'miko_gw3' && !canUseShrineMaidenThreeGoodwill(G, charId)) {
+    return { targetedCharacterIds: [] };
+  }
   const handler = characterOwnedGoodwillHandlers[abilityId];
   if (!handler) {
     G.publicLog.push(`📋 ${charId} 使用友好能力 ${abilityId}（效果未实现）`);
@@ -50,14 +54,14 @@ export function executeGoodwillAbility(
   const result = {
     targetedCharacterIds: rawResult?.targetedCharacterIds ?? [],
   };
-  runModuleGoodwillAfterResolveHooks({
+  const followUp = runModuleGoodwillAfterResolveHooks({
     G,
     charId,
     abilityId,
     selectedTargets,
     targetedCharacterIds: result.targetedCharacterIds,
   });
-  return result;
+  return followUp ? { ...result, followUp } : result;
 }
 
 export function resolveGoodwillPhase(G: TragedyGameState): void {

@@ -1734,8 +1734,8 @@ const wmRoleProcessors: RuleProcessor[] = [
   },
 
   // 【强制：结算友好能力后】公开身份+队长可选Ex+1
-  // ✅ 已在 goodwillResolver.ts resolveGoodwillPhase() 中实现（autoResolve 路径）
-  { ruleId: 'wm_spellcaster_goodwill_reveal_ex', check() { return ok(false, '巫师友好后揭示+Ex 已在 goodwillResolver 实现'); }, execute() {} },
+  // 由友好结算钩子揭示，再进入队长选择。
+  { ruleId: 'wm_spellcaster_goodwill_reveal_ex', check() { return ok(false, '巫师友好后揭示与 Ex 选择由友好结算处理'); }, execute() {} },
 
   // ── 目击者 (Witness) ──────────────────────────────────────────────────────
   // 【强制：回合结束阶段】4不安→死+Ex

@@ -1,3 +1,4 @@
+import { canUseShrineMaidenThreeGoodwill } from '../../moduleInteractionBuilders';
 import { addToken, getToken } from '../../../utils/tokenHelpers';
 import {
   goodwillTargets,
@@ -11,12 +12,7 @@ import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 export const mikoGoodwillHandlers: GoodwillHandlerRegistry = {
   miko_gw3: ({ G, charId }) => {
-    const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
-    if (self.locationId !== 'shrine') {
-      G.publicLog.push(`📋 ${charId}（巫女）不在神社，无法使用能力`);
-      return noGoodwillTargets();
-    }
+    if (!canUseShrineMaidenThreeGoodwill(G, charId)) return noGoodwillTargets();
 
     const shrine = G.v1.locations['shrine'];
     if (shrine && getToken(shrine, 'intrigue') > 0) {

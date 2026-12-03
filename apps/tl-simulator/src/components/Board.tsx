@@ -588,6 +588,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
           interactionMoves={{
             declareAbility: moves.declareAbility,
             resolveAbility: moves.resolveAbility,
+            chooseSpellcasterEx: moves.chooseSpellcasterEx,
             confirmLoopResult: moves.confirmLoopResult,
             resolveIncident: moves.resolveIncident,
             chooseButterflyToken: moves.chooseButterflyToken,
