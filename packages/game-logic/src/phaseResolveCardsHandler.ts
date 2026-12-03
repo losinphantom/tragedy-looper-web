@@ -1,5 +1,5 @@
 import type { TragedyGameState } from './game';
-import { type PlayedCard, resolveAllCards, applyEffects } from './action-cards/cardResolver';
+import { type PlayedCard, resolveAllCards, applyEffects, HOPE_PLUS_ONE, isProtagonistHopePlusOne } from './action-cards/cardResolver';
 import { getCard, getCardLabel } from './data/cardService';
 import { getCharacterLabel } from './data/translationService';
 import { PROTAGONIST_DECK_IDS } from './playerConfig';
@@ -387,23 +387,16 @@ function emitResolveFrames(
 
 function applyHopePlusOneLinkage(
   G: TragedyGameState,
-  effects: ReturnType<typeof resolveAllCards>,
   flowId: string,
 ): void {
-  const hopePlayed = (G.v1.playedCards as PlayedCard[]).filter(
-    (playedCard) => playedCard.cardTemplateId === 'protagonist_hope_plus_1',
-  );
-  const hopeCollision = effects.some(
-    (effect) => effect.kind === 'no_effect'
-      && 'reason' in effect
-      && effect.reason === '希望+1 撞车，降级为友好+1',
-  );
-  if (hopePlayed.length !== 1 || hopeCollision) return;
+  const hopePlayed = (G.v1.playedCards as PlayedCard[]).filter(isProtagonistHopePlusOne);
+  // Multiple plays resolve as ordinary Goodwill and keep their original Hope cards.
+  if (hopePlayed.length !== 1) return;
 
   for (const deckId of PROTAGONIST_DECK_IDS) {
     const hand = G.seatHands[deckId];
     if (!hand) continue;
-    const index = hand.indexOf('protagonist_hope_plus_1');
+    const index = hand.indexOf(HOPE_PLUS_ONE);
     if (index !== -1) {
       hand.splice(index, 1);
     }
@@ -456,6 +449,6 @@ export function beginResolveCardsPhase(G: TragedyGameState, cultistChoices: stri
     publicLog: [`✅ 行动卡结算完成 — ${effects.length} 个效果已处理`],
   });
 
-  applyHopePlusOneLinkage(G, effects, flowId);
+  applyHopePlusOneLinkage(G, flowId);
   returnCardsToHands(G, flowId);
 }

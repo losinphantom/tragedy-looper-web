@@ -54,6 +54,12 @@ export type ResolutionEffect =
 export type CardResolveImmunity = { immuneToForbid: string }
   & ({ characterId: string } | { locationId: string });
 
+export const HOPE_PLUS_ONE = 'protagonist_hope_plus_1';
+
+export function isProtagonistHopePlusOne(card: PlayedCard): boolean {
+  return card.owner === 'protagonist' && card.cardTemplateId === HOPE_PLUS_ONE;
+}
+
 // ── Main resolver ────────────────────────────────────────────────────────────
 
 export function resolveAllCards(
@@ -71,6 +77,9 @@ export function resolveAllCards(
   );
   const forbidIntrigueNullified = !skipForbidIntrigueNullification && protagonistForbidIntrigueCards.length >= 2;
 
+  // Rei: check every play for the day, not each target nor each human seat.
+  // A protagonist controlling two physical decks can submit two copies.
+  const hopeCollision = playedCards.filter(isProtagonistHopePlusOne).length >= 2;
   const byTarget = new Map<string, { card: PlayedCard; def: ActionCardRecord }[]>();
   for (const pc of playedCards) {
     const def = getCard(pc.cardTemplateId);
@@ -154,38 +163,34 @@ export function resolveAllCards(
       return opA - opB;
     });
 
-    // 十周年: 希望+1 撞车降级——同一目标多张 hope 卡 → 全部降级为 goodwill+1
-    const hopeEntries = valueEntries.filter((e) => e.def.actionFamily === 'hope');
-    if (hopeEntries.length > 1) {
-      for (const he of hopeEntries) {
-        (he.def as any) = { ...he.def, actionFamily: 'goodwill' };
+    for (const ve of valueEntries) {
+      const convertedHope = hopeCollision && isProtagonistHopePlusOne(ve.card);
+      const family = convertedHope ? 'goodwill' : ve.def.actionFamily;
+      if (convertedHope) {
         effects.push({
           kind: 'no_effect',
           targetId,
-          cardId: he.card.id,
+          cardId: ve.card.id,
           reason: '希望+1 撞车，降级为友好+1',
         });
       }
-    }
-
-    for (const ve of valueEntries) {
-      if (forbidFamilies.has(ve.def.actionFamily)) {
+      if (forbidFamilies.has(family)) {
         effects.push({
           kind: 'forbidden',
           targetId,
           cardId: ve.card.id,
-          reason: `被"禁止${ve.def.actionFamily}"抵消`,
+          reason: `被"禁止${family}"抵消`,
         });
         continue;
       }
 
       // 地点只接受阴谋指示物，其他值卡放地点上无效（规则书 L207）
-      if (targetType === 'location' && ve.def.actionFamily !== 'intrigue') {
+      if (targetType === 'location' && family !== 'intrigue') {
         effects.push({
           kind: 'no_effect',
           targetId,
           cardId: ve.card.id,
-          reason: `${ve.def.actionFamily}卡放在地点上无效`,
+          reason: `${family}卡放在地点上无效`,
         });
         continue;
       }
@@ -198,7 +203,7 @@ export function resolveAllCards(
         effects.push({
           kind: 'counter',
           targetId,
-          counter: ve.def.actionFamily,
+          counter: family,
           delta,
           cardId: ve.card.id,
         });
