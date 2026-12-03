@@ -115,6 +115,15 @@ export function buildUnsettlingRumorTargetSlots({ G }: ModuleAbilityTargetSlotCo
   }];
 }
 
+export function getStudentGoodwillTargetIds(G: TragedyGameState, characterId: string): string[] {
+  const student = G.v1.characters[characterId];
+  if (!student?.alive) return [];
+  return filterProtectedAbilityTargets(
+    G,
+    getAliveStudentIdsAtLocation(G, student.locationId, { excludeCharacterIds: [characterId] }),
+  );
+}
+
 export function buildBrainIntrigueAbilityTargetSlots(
   { G, characterId }: ModuleAbilityTargetSlotContext,
 ): TargetSlot[] {
@@ -452,7 +461,15 @@ export function buildGenericGoodwillTargetSlots(
   if (!character || !character.alive) return [];
 
   switch (ruleId) {
-    case 'boy_student_gw1':
+    case 'boy_student_gw1': {
+      const eligibleCharacterIds = getStudentGoodwillTargetIds(G, characterId);
+      return eligibleCharacterIds.length === 0 ? [] : [{
+        slotId: 'target',
+        label: '选择学生',
+        kind: 'character',
+        eligibleCharacterIds,
+      }];
+    }
     case 'pop_idol_gw3':
     case 'transfer_student_gw2': {
       const eligibleCharacterIds = filterProtectedAbilityTargets(

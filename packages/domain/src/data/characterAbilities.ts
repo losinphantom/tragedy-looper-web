@@ -13,7 +13,7 @@ export const CHARACTER_ABILITIES: Record<string, AbilityRecord> = {
       timing: 'goodwill_window',
       mandatory: false,
       visibility: 'public_result',
-      summary: { 'zh-CN': '（2点）移除同一区域另外1名角色身上的1枚不安指示物。' }
+      summary: { 'zh-CN': '（2点）移除同一区域另外1名学生身上的1枚不安指示物。' }
     }]
   },
 

@@ -14,7 +14,7 @@ import { getCard } from '../../data/cardService';
 import { getHopeOverrideIgnoreGoodwill } from '../../utils/effectiveValues';
 import { getGoodwillActivationValue } from '../../rules/ahrTokenSemantics';
 import { getEffectiveRoleId } from '../../rules/ahrEffectiveRoles';
-import { getDoctorGoodwillTargetIds } from '../../rules/moduleInteractionBuilders';
+import { getDoctorGoodwillTargetIds, getStudentGoodwillTargetIds } from '../../rules/moduleInteractionBuilders';
 import { resolveModuleGoodwillTrait } from '../../rules/moduleGoodwill';
 
 // ── 免疫友好拒绝的能力 ID ────────────────────────────────────────────────────
@@ -116,6 +116,7 @@ export function collectEligibleAbilities(G: TragedyGameState): EligibleAbility[]
         continue;
       }
 
+      if (ability.id === 'boy_student_gw1' && getStudentGoodwillTargetIds(G, charId).length === 0) continue;
       if (ability.id === 'doctor_gw2' && getDoctorGoodwillTargetIds(G, charId).length === 0) continue;
 
       if (ability.id === 'police_gw4') {

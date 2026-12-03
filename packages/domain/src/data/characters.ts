@@ -31,7 +31,7 @@ export const CHARACTERS: Record<string, CharacterRecord> = {
     startingLocations: ['school'],
     forbiddenLocations: [],
     uneaseLimit: 3,
-    goodwillAbilities: [A.boy_student_gw1], // 同男学生：（友好2）移除同一区域另外1名角色身上的1枚不安指示物
+    goodwillAbilities: [A.boy_student_gw1], // 同男学生：（友好2）移除同一区域另外1名学生身上的1枚不安指示物
     passiveAbilities: [],
     scriptCreationRules: [],
     source: { cardAssetPath: '/assets/角色卡面/character_card-front_女学生_01.png', alternateCardAssets: { new: '/assets/角色卡面/character_card-front_女学生_01.png', color: '/assets/color_skins/girl_student.png', dr: '/assets/danganronpa_skins/girl_student.png' } },
