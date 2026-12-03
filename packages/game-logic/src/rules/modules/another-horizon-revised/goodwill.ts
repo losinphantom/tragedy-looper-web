@@ -5,6 +5,7 @@ import { getToken } from '../../../utils/tokenHelpers';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { getGoodwillActivationValue } from '../../ahrTokenSemantics';
 import { isBackWorld } from '../../ahrWorldShift';
+import { buildDoctorGoodwillTargetSlots } from '../../moduleInteractionBuilders';
 import {
   type ModuleGoodwillTargetSlotBuilder,
   type ModuleGoodwillTraitOverrideHook,
@@ -130,25 +131,7 @@ function buildPuppetizedGoodwillTargetSlots(
 
   switch (abilityId) {
     case 'doctor_gw2':
-      return [{
-        slotId: 'target',
-        label: '选择角色',
-        kind: 'character',
-        eligibleCharacterIds: filterProtectedAbilityTargets(
-          G,
-          Object.entries(G.v1.characters)
-            .filter(([id, c]) => id !== characterId && c.alive && c.locationId === character.locationId)
-            .map(([id]) => id),
-        ),
-      }, {
-        slotId: 'mode',
-        label: '选择效果',
-        kind: 'choice',
-        eligibleChoices: [
-          { id: 'place', label: '放置1不安' },
-          { id: 'remove', label: '移除1不安' },
-        ],
-      }];
+      return buildDoctorGoodwillTargetSlots({ G, characterId, ruleId: abilityId });
     case 'miko_gw5':
       return [{
         slotId: 'target',
@@ -193,25 +176,7 @@ function buildMastermindGoodwillTargetSlots(
 
   switch (abilityId) {
     case 'doctor_gw2':
-      return [{
-        slotId: 'target',
-        label: '选择角色',
-        kind: 'character',
-        eligibleCharacterIds: filterProtectedAbilityTargets(
-          G,
-          Object.entries(G.v1.characters)
-            .filter(([id, c]) => id !== characterId && c.alive && c.locationId === character.locationId)
-            .map(([id]) => id),
-        ),
-      }, {
-        slotId: 'mode',
-        label: '选择效果',
-        kind: 'choice',
-        eligibleChoices: [
-          { id: 'place', label: '放置1不安' },
-          { id: 'remove', label: '移除1不安' },
-        ],
-      }];
+      return buildDoctorGoodwillTargetSlots({ G, characterId, ruleId: abilityId });
     case 'higher_being_gw2':
       return [{
         slotId: 'target',

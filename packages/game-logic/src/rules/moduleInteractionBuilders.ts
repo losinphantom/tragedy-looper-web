@@ -152,18 +152,19 @@ export function buildConspiracyTheoristTargetSlots(
   }];
 }
 
-export function buildDoctorGoodwillTargetSlots(
-  { G, characterId }: ModuleAbilityTargetSlotContext,
-): TargetSlot[] {
-  if (!characterId) return [];
+export function getDoctorGoodwillTargetIds(G: TragedyGameState, characterId: string): string[] {
   const character = G.v1.characters[characterId];
-  if (!character || !character.alive) return [];
-
-  const eligibleCharacterIds = filterProtectedAbilityTargets(
+  if (!character?.alive) return [];
+  return filterProtectedAbilityTargets(
     G,
     getAliveCharacterIdsAtLocation(G, character.locationId, { excludeCharacterIds: [characterId] }),
   );
+}
 
+export function buildDoctorGoodwillTargetSlots(
+  { G, characterId }: ModuleAbilityTargetSlotContext,
+): TargetSlot[] {
+  const eligibleCharacterIds = characterId ? getDoctorGoodwillTargetIds(G, characterId) : [];
   if (eligibleCharacterIds.length === 0) return [];
 
   return [{
@@ -466,6 +467,8 @@ export function buildGenericGoodwillTargetSlots(
         eligibleCharacterIds,
       }];
     }
+    case 'doctor_gw2':
+      return buildDoctorGoodwillTargetSlots({ G, characterId, ruleId });
     case 'police_gw5': {
       const eligibleCharacterIds = getPoliceGuardTargetIds(G, characterId);
       return eligibleCharacterIds.length === 0 ? [] : [{

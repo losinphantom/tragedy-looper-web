@@ -5,59 +5,38 @@ import {
 } from '../../../engine/goodwill/types';
 import { addToken, getToken } from '../../../utils/tokenHelpers';
 import { applyCharacterTokenDelta } from '../../ahrState';
+import { getDoctorGoodwillTargetIds } from '../../moduleInteractionBuilders';
 import { markWorldShiftThisDay } from '../../ahrWorldShift';
 import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 export const doctorGoodwillHandlers: GoodwillHandlerRegistry = {
   doctor_gw2: ({ G, charId, selectedTargets }) => {
-    const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
-
-    const others = Object.entries(G.v1.characters)
-      .filter(([id, ch]) => id !== charId && ch.locationId === self.locationId && ch.alive)
-      .map(([id]) => id);
-
-    const explicitTarget = selectedTargets?.target;
-    const explicitMode = selectedTargets?.mode;
-    if (explicitTarget && others.includes(explicitTarget) && (explicitMode === 'place' || explicitMode === 'remove')) {
-      if (explicitMode === 'remove' && getToken(G.v1.characters[explicitTarget], 'paranoia') > 0) {
-        addToken(G.v1.characters[explicitTarget], 'paranoia', -1);
-        G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${explicitTarget} -1 不安`);
-        if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw2')) {
-          markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw2`);
-        }
-        return goodwillTargets(explicitTarget);
-      }
-      if (explicitMode === 'place') {
-        applyCharacterTokenDelta(G, explicitTarget, 'paranoia', 1);
-        G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${explicitTarget} +1 不安`);
-        if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw2')) {
-          markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw2`);
-        }
-        return goodwillTargets(explicitTarget);
-      }
+    const candidates = getDoctorGoodwillTargetIds(G, charId);
+    let target = selectedTargets?.target;
+    let mode = selectedTargets?.mode;
+    if (!selectedTargets) {
+      // The legacy automatic sandbox entry point declares no choice.
+      const anxious = candidates.find(id => getToken(G.v1.characters[id], 'paranoia') > 0);
+      target = anxious ?? candidates[0];
+      mode = anxious ? 'remove' : 'place';
+    }
+    if (!target || !candidates.includes(target) || (mode !== 'place' && mode !== 'remove')) {
+      return noGoodwillTargets();
     }
 
-    const removeTarget = others.find(id => getToken(G.v1.characters[id], 'paranoia') > 0);
-    if (removeTarget) {
-      addToken(G.v1.characters[removeTarget], 'paranoia', -1);
-      G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${removeTarget} -1 不安`);
-      if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw2')) {
-        markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw2`);
-      }
-      return goodwillTargets(removeTarget);
+    if (mode === 'place') {
+      applyCharacterTokenDelta(G, target, 'paranoia', 1);
+      G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${target} +1 不安`);
+    } else if (getToken(G.v1.characters[target], 'paranoia') > 0) {
+      addToken(G.v1.characters[target], 'paranoia', -1);
+      G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${target} -1 不安`);
+    } else {
+      G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${target} 没有不安可移除`);
     }
-    if (others.length > 0) {
-      const placeTarget = others[0];
-      applyCharacterTokenDelta(G, placeTarget, 'paranoia', 1);
-      G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${placeTarget} +1 不安`);
-      if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw2')) {
-        markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw2`);
-      }
-      return goodwillTargets(placeTarget);
+    if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw2')) {
+      markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw2`);
     }
-
-    return noGoodwillTargets();
+    return goodwillTargets(target);
   },
   doctor_gw3: ({ G, charId }) => {
     const markerKey = '__doctor_patient_can_leave_hospital';
