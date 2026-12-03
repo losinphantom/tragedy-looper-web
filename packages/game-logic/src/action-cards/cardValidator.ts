@@ -63,10 +63,11 @@ export function validatePlayCard(
   // 不能对尸体出牌（FAQ 规则）
   if (targetType === 'character') {
     const targetChar = G.v1.characters[targetId];
-    if (targetChar && !targetChar.alive) {
+    if (!targetChar) return { ok: false, reason: '不能对不在版图上的角色出牌' };
+    if (!targetChar.alive) {
       return { ok: false, reason: '不能对死亡角色出牌' };
     }
-    if (!isMastermind && G.v1.ex?.enabled && (targetChar?.exCardCount ?? 0) > 0) {
+    if (!isMastermind && G.v1.ex?.enabled && (targetChar.exCardCount ?? 0) > 0) {
       return { ok: false, reason: '该角色带有 Ex 牌，主人公不能再对其出牌' };
     }
     if (isMastermind && isAhrIllusionProtected(G, targetId)) {

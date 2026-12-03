@@ -12,7 +12,7 @@
  *   outside the public action-card resolution phase.
  */
 
-import type { MatchState } from '@tragedy/domain';
+import type { MatchState, ScriptDef } from '@tragedy/domain';
 import { createInitialMatchState } from '@tragedy/domain';
 import type { Game } from 'boardgame.io';
 import { moves } from './moves';
@@ -302,8 +302,8 @@ export interface TragedyGameState extends MatchState {
         guard: number;
       };
     };
-    /** Original cast definitions from script (for appearsFromLoop filtering) */
-    castDefinitions: Array<{ characterId: string; roleId: string | null; backRoleId?: string | null; appearsFromLoop?: number }>;
+    /** Original cast definitions, including private appearance schedules. */
+    castDefinitions: ScriptDef['cast'];
 
     /** Protagonist killed flag — set by death trigger, consumed by loop_end_check */
     protagonistKilled: boolean;

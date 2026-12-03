@@ -43,6 +43,8 @@ export type SecretScriptView = {
     roleId: string | null;
     backRoleId?: string | null;
     appearsFromLoop?: number;
+    /** Authored day when this character enters the board in each eligible loop. */
+    appearsOnDay?: number;
   }>;
   incidents: Array<{
     day: number;
@@ -71,6 +73,8 @@ export type ScriptDef<
     roleId: string | null;
     backRoleId?: string | null;
     appearsFromLoop?: number;
+    /** Authored day when this character enters the board in each eligible loop. */
+    appearsOnDay?: number;
   }>;
   incidents: Array<{
     day: number;

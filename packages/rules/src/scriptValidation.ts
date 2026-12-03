@@ -79,6 +79,14 @@ export function validateScriptDef(
     errors.push('culpritCharacterId must be unique within a script');
   }
 
+  for (const { characterId, appearsOnDay } of script.cast) {
+    if (appearsOnDay !== undefined && (
+      !Number.isInteger(appearsOnDay) || appearsOnDay < 1 || appearsOnDay > script.daysPerLoop
+    )) {
+      errors.push(`appearance day out of range for ${characterId}: ${appearsOnDay}`);
+    }
+  }
+
   for (const incident of script.incidents) {
     if (incident.day < 1 || incident.day > script.daysPerLoop) {
       errors.push(`incident day out of range: ${incident.day}`);

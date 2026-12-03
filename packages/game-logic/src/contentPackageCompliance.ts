@@ -19,6 +19,7 @@ export type ContentPackageComplianceReasonCode =
   | 'resource_outside_module_role_pool'
   | 'resource_outside_module_incident_pool'
   | 'resource_outside_module_plot_pool'
+  | 'invalid_cast_appearance_day'
   | 'transitional_registration_path'
   | 'special_rule_layering_mismatch';
 
@@ -85,6 +86,21 @@ function buildSpecialRuleLayeringReasons(script: AnyScriptDef, scope: ManifestRe
 
 export function classifyContentPackage(script: AnyScriptDef): ContentPackageComplianceResult {
   const moduleId = script.moduleId ?? null;
+  const invalidArrival = script.cast.find(({ appearsOnDay }) =>
+    appearsOnDay !== undefined && (
+      !Number.isInteger(appearsOnDay) || appearsOnDay < 1 || appearsOnDay > script.daysPerLoop
+    ),
+  );
+  if (invalidArrival) {
+    return {
+      status: 'invalid',
+      moduleId,
+      reasons: [{
+        reasonCode: 'invalid_cast_appearance_day',
+        detail: `characterId=${invalidArrival.characterId}, day=${invalidArrival.appearsOnDay}`,
+      }],
+    };
+  }
   const manifest = moduleId
     ? getOfficialModuleManifestByModuleId(moduleId) ?? getOfficialModuleManifestBySetId(script.tragedySetId)
     : getOfficialModuleManifestBySetId(script.tragedySetId);

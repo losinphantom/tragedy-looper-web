@@ -53,6 +53,7 @@ import {
   beginIncidentsPhase,
   beginLoopEndCheckPhase,
 } from './phaseCheckpointHandlers';
+import { placeDayScheduledCharacter } from './runtime/castArrival';
 import { hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 
@@ -161,7 +162,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
         for (const def of G.v1.castDefinitions) {
           const threshold = def.appearsFromLoop ?? 1;
           const charId = def.characterId;
-          if (G.loopIndex + 1 >= threshold) {
+          if (G.loopIndex + 1 >= threshold && def.appearsOnDay === undefined) {
             // 应登场：如果不在 characters 中则添加
             if (!G.v1.characters[charId]) {
               const charData = CHARACTERS[charId];
@@ -175,7 +176,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
               G.publicLog.push(`👤 ${getCharacterLabel(charId)} 登场（第 ${G.loopIndex + 1} 轮回起）`);
             }
           } else {
-            // 不应登场：从 characters 中移除
+            // 还没到指定轮回或指定日期，不在版图上（包括上一轮已登场者）。
             if (G.v1.characters[charId]) {
               delete G.v1.characters[charId];
             }
@@ -229,6 +230,12 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
         }
       }
       G.publicLog.push(`══ 第 ${G.day} 天 ══`);
+      for (const def of G.v1.castDefinitions || []) {
+        if (def.appearsOnDay === G.day && G.loopIndex + 1 >= (def.appearsFromLoop ?? 1)
+          && placeDayScheduledCharacter(G, def.characterId)) {
+          G.publicLog.push(`👤 ${getCharacterLabel(def.characterId)} 登场`);
+        }
+      }
       // 清理每日临时状态
       G.v1.cardResolveImmunities = [];
       dispatchTiming(G, 'day_start');
@@ -409,6 +416,12 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
     turn: allPlayersActive,
     onBegin: ({ G, events }) => {
       clearPendingInteractions(G);
+      // The Final Guess resets the cast independently of the last day's board.
+      for (const def of G.v1.castDefinitions || []) {
+        if (def.appearsOnDay !== undefined && G.loopIndex + 1 >= (def.appearsFromLoop ?? 1)) {
+          placeDayScheduledCharacter(G, def.characterId);
+        }
+      }
       // 1. 重置游戏区域
       for (const [id, char] of Object.entries(G.v1.characters)) {
         char.alive = true;

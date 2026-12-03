@@ -1,3 +1,4 @@
+import { isDayScheduledCharacterOffBoard } from '../runtime/castArrival';
 import type { TragedyGameState } from '../game';
 import { isBackWorld } from './ahrWorldShift';
 
@@ -18,6 +19,7 @@ export function getEffectiveRoleId(
   G: TragedyGameState,
   charId: string,
 ): string | undefined {
+  if (isDayScheduledCharacterOffBoard(G, charId)) return undefined;
   const currentRoleId = G.v1.hiddenRoles?.[charId];
   const assignment = getAhrVariableRoleAssignment(G, charId);
   if (!assignment) return currentRoleId;

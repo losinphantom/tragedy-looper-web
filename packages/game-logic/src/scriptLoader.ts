@@ -61,7 +61,7 @@ export interface ScriptSetupResult {
     cast: ScriptDef['cast'];
     incidents: ScriptDef['incidents'];
   };
-  castDefinitions: Array<{ characterId: string; roleId: string | null; backRoleId?: string | null; appearsFromLoop?: number }>;
+  castDefinitions: ScriptDef['cast'];
   contentPackageCompliance: ContentPackageComplianceResult;
   manifestResourceScope?: ManifestResourceScope;
 }
@@ -86,6 +86,7 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
   // ── Characters ──
   const characters: TragedyGameState['v1']['characters'] = {};
   for (const entry of script.cast) {
+    if (entry.appearsOnDay !== undefined) continue;
     const characterData = CHARACTERS[entry.characterId];
     const startLoc = (characterData?.startingLocations?.[0] as LocationId) || 'city';
     characters[entry.characterId] = {
@@ -214,6 +215,7 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
       roleId: c.roleId,
       backRoleId: c.backRoleId,
       appearsFromLoop: c.appearsFromLoop,
+      ...(c.appearsOnDay !== undefined ? { appearsOnDay: c.appearsOnDay } : {}),
     })),
     contentPackageCompliance,
     manifestResourceScope: manifestOwnedLookup.scope,
