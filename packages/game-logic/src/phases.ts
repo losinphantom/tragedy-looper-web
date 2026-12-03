@@ -56,6 +56,7 @@ import {
 import { placeDayScheduledCharacter } from './runtime/castArrival';
 import { hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
+import { usesPairedFinalGuesses } from './finalGuessPolicy';
 
 /** 双模式分派：根据 settings.autoResolve 选择自动结算或手动提示 */
 function dispatchTiming(G: TragedyGameState, timing: string): void {
@@ -400,13 +401,14 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
         setTimeSpiralDiscussionInteraction(G);
       }
     },
+    onEnd: ({ G }) => { delete G.v1.finalGuessApprovals; },
     // 等待剧作家手动推进
     next: 'loop_setup',
   },
 
   // ── Final Guess — 最终猜测阶段 ───────────────────────────────────────
   //
-  // 规则书第 10 页：
+  // Z-Man 规则书第 27 页：
   // 1. 重置游戏区域（复活、归位、清指示物）
   // 2. 主角逐一猜测每个角色的身份（无身份猜“路人”）
   // 3. 每猜一个即时告知对错，错一个立即输
@@ -434,18 +436,12 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
       for (const loc of Object.values(G.v1.locations)) {
         clearAllTokens(loc);
       }
+      G.v1.ex.gauge = 0;
       // 2. 初始化猜测记录
       G.v1.finalGuess = {
-        targets: Object.keys(G.v1.characters).map(charId => {
-          const castDef = (G.v1.castDefinitions || []).find(def => def.characterId === charId);
-          const variableAssignment = G.v1.ahrVariableRoles?.[charId];
-          const frontRoleId = castDef?.roleId || 'person';
-          const backRoleId = castDef?.backRoleId || variableAssignment?.backRoleId || 'person';
-          return {
-            charId,
-            requiresDualGuess: (!!castDef?.backRoleId || !!variableAssignment) && backRoleId !== frontRoleId,
-          };
-        }),
+        targets: Object.keys(G.v1.characters).map(charId => ({
+          charId, requiresDualGuess: usesPairedFinalGuesses(G),
+        })),
         guesses: [],
         completed: false,
       };

@@ -23,6 +23,7 @@ import type { Move } from 'boardgame.io';
 import { INVALID_MOVE } from 'boardgame.io/core';
 import type { TargetSlot, TragedyGameState } from './game';
 import { canPhaseAdvanceViaMove, getManualPhaseAdvanceDecision } from './phaseAdvancePolicy';
+import { canSkipToFinalGuess, usesPairedFinalGuesses } from './finalGuessPolicy';
 import { addToken } from './utils/tokenHelpers';
 import { applyCharacterTokenDelta } from './rules/ahrState';
 import { getSeatColor } from './data/cardService';
@@ -357,40 +358,16 @@ function getCastDefinition(G: TragedyGameState, charId: string) {
   return (G.v1.castDefinitions || []).find(def => def.characterId === charId);
 }
 
-function getFinalGuessAnswer(
-  G: TragedyGameState,
-  charId: string,
-): { requiresDualGuess: boolean; roleId?: string; frontRoleId?: string; backRoleId?: string } {
+function getFinalGuessAnswer(G: TragedyGameState, charId: string) {
   const castDef = getCastDefinition(G, charId);
   if (castDef) {
     const frontRoleId = castDef.roleId || 'person';
-    const backRoleId = castDef.backRoleId || 'person';
-    if (castDef.backRoleId && backRoleId !== frontRoleId) {
-      return {
-        requiresDualGuess: true,
-        frontRoleId,
-        backRoleId,
-      };
-    }
-    return {
-      requiresDualGuess: false,
-      roleId: frontRoleId,
-    };
+    return { frontRoleId, backRoleId: castDef.backRoleId || frontRoleId };
   }
 
-  const variableAssignment = G.v1.ahrVariableRoles?.[charId];
-  if (variableAssignment && variableAssignment.backRoleId !== variableAssignment.frontRoleId) {
-    return {
-      requiresDualGuess: true,
-      frontRoleId: variableAssignment.frontRoleId || 'person',
-      backRoleId: variableAssignment.backRoleId || 'person',
-    };
-  }
-
-  return {
-    requiresDualGuess: false,
-    roleId: G.v1.hiddenRoles?.[charId] || 'person',
-  };
+  const assignment = G.v1.ahrVariableRoles?.[charId];
+  const frontRoleId = assignment?.frontRoleId || G.v1.hiddenRoles?.[charId] || 'person';
+  return { frontRoleId, backRoleId: assignment?.backRoleId || frontRoleId };
 }
 
 function syncScriptSecretRole(
@@ -1612,12 +1589,6 @@ const jumpToPhase: Move<TragedyGameState> = (
 
 type FinalGuessInput = string | { frontRoleId: string; backRoleId: string };
 
-function requiresDualFinalGuess(G: TragedyGameState, charId: string): boolean {
-  const explicitTarget = G.v1.finalGuess?.targets?.find(target => target.charId === charId);
-  if (explicitTarget) return explicitTarget.requiresDualGuess;
-  return getFinalGuessAnswer(G, charId).requiresDualGuess;
-}
-
 const submitGuess: Move<TragedyGameState> = (
   { G, ctx, events, playerID },
   charId: string,
@@ -1633,14 +1604,12 @@ const submitGuess: Move<TragedyGameState> = (
   if (G.v1.finalGuess.guesses.some(g => g.charId === charId)) return INVALID_MOVE;
 
   const flowId = startTimelineFlow(G);
-  const dualGuessRequired = requiresDualFinalGuess(G, charId);
   const finalAnswer = getFinalGuessAnswer(G, charId);
 
-  if (dualGuessRequired) {
-    if (typeof guessedRole !== 'object' || !guessedRole?.frontRoleId || !guessedRole?.backRoleId) {
-      return INVALID_MOVE;
-    }
-    if (!finalAnswer.requiresDualGuess || !finalAnswer.frontRoleId || !finalAnswer.backRoleId) return INVALID_MOVE;
+  if (usesPairedFinalGuesses(G)) {
+    if (typeof guessedRole !== 'object'
+      || typeof guessedRole?.frontRoleId !== 'string' || !guessedRole.frontRoleId
+      || typeof guessedRole?.backRoleId !== 'string' || !guessedRole.backRoleId) return INVALID_MOVE;
 
     const actualFrontRoleId = finalAnswer.frontRoleId;
     const actualBackRoleId = finalAnswer.backRoleId;
@@ -1789,7 +1758,7 @@ const submitGuess: Move<TragedyGameState> = (
 
   if (typeof guessedRole !== 'string') return INVALID_MOVE;
 
-  const actualRole = finalAnswer.roleId || 'person';
+  const actualRole = finalAnswer.frontRoleId;
   const correct = guessedRole === actualRole;
 
   G.v1.finalGuess.guesses.push({ charId, guessedRole, correct });
@@ -1930,12 +1899,14 @@ const submitGuess: Move<TragedyGameState> = (
 
 const skipToFinalGuess: Move<TragedyGameState> = (
   { G, ctx, events, playerID },
+  agree = true,
 ) => {
-  if (!playerID || playerID === '0') return INVALID_MOVE; // 仅主角可操作
-  if (ctx.phase !== 'time_spiral') return INVALID_MOVE;
-  const supportsFinalGuess = !!getTragedySetById(G.scriptOpen?.tragedySetId || '')?.supportsFinalGuess;
-  if (!supportsFinalGuess) return INVALID_MOVE;
-  if (G.maxLoops <= 0 || G.loopIndex < G.maxLoops) return INVALID_MOVE;
+  if (!canSkipToFinalGuess(G, ctx.phase) || !playerID || typeof agree !== 'boolean') return INVALID_MOVE;
+  const protagonists = getProtagonistSeats(G);
+  if (!protagonists.includes(playerID)) return INVALID_MOVE;
+  const prior = G.v1.finalGuessApprovals ?? [];
+  G.v1.finalGuessApprovals = protagonists.filter(seat => seat === playerID ? agree : prior.includes(seat));
+  if (G.v1.finalGuessApprovals.length !== protagonists.length) return;
 
   appendProjectedTimelineFact(G, {
     type: 'state_change',

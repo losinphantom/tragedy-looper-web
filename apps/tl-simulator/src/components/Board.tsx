@@ -1,4 +1,4 @@
-import { getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -96,6 +96,10 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   // ── Derived state ──
   const isMastermind = viewerSeatId === '0';
+  const protagonistSeats = getProtagonistSeats(_realG);
+  const isProtagonist = viewerSeatId !== null && protagonistSeats.includes(viewerSeatId);
+  const skipApprovals = _realG.v1.finalGuessApprovals ?? [];
+  const agreedToSkip = viewerSeatId !== null && skipApprovals.includes(viewerSeatId);
   const resolvingCardChoices = ctx.phase === 'resolve_cards' && hasCardResolveChoiceWindow(_realG);
   const eligibleCultists = isMastermind && resolvingCardChoices ? getCultistCardResolveChoices(_realG) : [];
   const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
@@ -427,6 +431,16 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   return (
     <div className="h-screen bg-obsidian-900 text-slate-100 font-sans selection:bg-blood-500/30 flex flex-col overflow-hidden relative">
       <PhaseTransitionBanner phase={ctx.phase || 'idle'} />
+      {isProtagonist && canSkipToFinalGuess(_realG, ctx.phase) && (
+        <div className="relative z-40 flex flex-wrap items-center justify-center gap-2 bg-obsidian-900 px-3 py-2 text-sm">
+          <span>所有主角同意后将跳过剩余轮回，且不能返回。</span>
+          <button type="button" className="rounded border border-purple-400/60 px-3 py-1"
+            onClick={() => moves.skipToFinalGuess(!agreedToSkip)}>
+            {agreedToSkip ? '撤回同意' : '同意进入最终猜测'}
+          </button>
+          <span>{skipApprovals.length}/{protagonistSeats.length} 已同意</span>
+        </div>
+      )}
       {/* ── 剧作家能力：主角等待提示条（剧作家侧已集成到右侧栏） ── */}
       {interactionState.abilityPanel.visible && !isMastermind && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] rounded-2xl border border-blood-800/30 bg-obsidian-900/95 px-8 py-4 shadow-[0_8px_40px_rgba(0,0,0,0.7)] backdrop-blur-xl">
@@ -735,13 +749,13 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       {/* Final Guess Overlay */}
       {(ctx.phase === 'final_guess' || (ctx.phase === 'match_end' && G.v1.finalGuess)) && (
         <FinalGuessOverlay
-          characters={G.v1.characters}
-          tragedySetId={G.scriptOpen?.tragedySetId || ''}
-          targets={G.v1.finalGuess?.targets || []}
-          guesses={G.v1.finalGuess?.guesses || []}
-          completed={G.v1.finalGuess?.completed || false}
-          winner={G.v1.winner}
-          isMastermind={isMastermind}
+          characters={_realG.v1.characters}
+          tragedySetId={_realG.scriptOpen?.tragedySetId || ''}
+          targets={_realG.v1.finalGuess?.targets || []}
+          guesses={_realG.v1.finalGuess?.guesses || []}
+          completed={_realG.v1.finalGuess?.completed || false}
+          winner={_realG.v1.winner}
+          canSubmit={isProtagonist}
           onSubmitGuess={(charId, guess) => moves.submitGuess(charId, guess)}
         />
       )}

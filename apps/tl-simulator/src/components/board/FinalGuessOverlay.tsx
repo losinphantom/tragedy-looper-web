@@ -20,7 +20,7 @@ interface FinalGuessOverlayProps {
   guesses: FinalGuessRecord[];
   completed: boolean;
   winner?: 'mastermind' | 'protagonist' | 'betrayer_A' | 'betrayer_B' | 'betrayer_C';
-  isMastermind: boolean;
+  canSubmit: boolean;
   onSubmitGuess: (
     charId: string,
     guess: string | { frontRoleId: string; backRoleId: string }
@@ -28,12 +28,9 @@ interface FinalGuessOverlayProps {
 }
 
 export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
-  characters, tragedySetId, targets = [], guesses, completed, winner, isMastermind, onSubmitGuess,
+  characters, tragedySetId, targets = [], guesses, completed, winner, canSubmit, onSubmitGuess,
 }) => {
   const [draft, setDraft] = useState<Record<string, FinalGuessDraft>>({});
-  // After user clicks "submit all", we submit one by one
-  const [submitting, setSubmitting] = useState(false);
-
   const availableRoles = useMemo(() => {
     const moduleData = getModuleData(tragedySetId);
     if (!moduleData) return [];
@@ -45,43 +42,8 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
     return result;
   }, [tragedySetId]);
 
-  const charEntries = Object.entries(characters);
+  const charEntries = targets.flatMap(({ charId }) => characters[charId] ? [[charId, characters[charId]] as const] : []);
   const targetMap = new Map(targets.map(target => [target.charId, target]));
-  const allFilled = charEntries.every(([charId]) => {
-    const target = targetMap.get(charId);
-    const draftEntry = draft[charId];
-    if (target?.requiresDualGuess) {
-      return !!draftEntry?.frontRoleId && !!draftEntry?.backRoleId;
-    }
-    return !!draftEntry?.roleId;
-  });
-  const guessedCharIds = new Set(guesses.map(g => g.charId));
-
-  // Submit all guesses sequentially
-  const handleSubmitAll = async () => {
-    if (!allFilled || submitting) return;
-    setSubmitting(true);
-    for (const [charId] of charEntries) {
-      // Already submitted by backend from a previous call
-      if (guessedCharIds.has(charId)) continue;
-      const target = targetMap.get(charId);
-      const draftEntry = draft[charId];
-      if (target?.requiresDualGuess) {
-        if (!draftEntry?.frontRoleId || !draftEntry?.backRoleId) continue;
-        onSubmitGuess(charId, {
-          frontRoleId: draftEntry.frontRoleId,
-          backRoleId: draftEntry.backRoleId,
-        });
-      } else {
-        if (!draftEntry?.roleId) continue;
-        onSubmitGuess(charId, draftEntry.roleId);
-      }
-      // Small delay so boardgame.io can process each move
-      await new Promise(r => setTimeout(r, 100));
-    }
-    setSubmitting(false);
-  };
-
   const updateDraft = (charId: string, partial: FinalGuessDraft) => {
     setDraft(prev => ({
       ...prev,
@@ -91,9 +53,6 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
       },
     }));
   };
-
-  // Phase: drafting (filling in all guesses) vs results (after submit)
-  const showResults = guesses.length > 0;
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
@@ -106,14 +65,13 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
             </span>
           </h2>
           <p className="text-center text-slate-400 text-sm mt-2">
-            {isMastermind
-              ? '等待主角团猜测每个角色的身份…'
-              : completed
-                ? winner === 'protagonist' ? '🏆 全部猜对！主角团获胜！' : '💀 猜测错误，剧作家获胜！'
-                : showResults
-                  ? '正在判定猜测结果…'
-                  : '为每个角色选择身份，全部选完后一次性提交判定。'
-            }
+            {completed
+              ? '最终猜测已结束。'
+              : canSubmit
+                ? tragedySetId === 'another_horizon_revised'
+                  ? '逐个猜测。若认为表里身份相同，两栏选同一个身份。'
+                  : '选一名角色提交身份，看到判定后再猜下一名。'
+                : '等待主角团逐个猜测角色身份…'}
           </p>
         </div>
 
@@ -188,7 +146,7 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
                         <select
                           value={draftFrontRole}
                           onChange={(e) => updateDraft(charId, { frontRoleId: e.target.value })}
-                          disabled={isMastermind || completed || submitting}
+                          disabled={!canSubmit || completed}
                           className="w-full px-3 py-1.5 bg-black/40 border border-white/10 rounded-lg text-white text-sm appearance-none cursor-pointer focus:outline-none focus:border-loop-500/50 disabled:opacity-30"
                         >
                           <option value="">表世界身份…</option>
@@ -199,7 +157,7 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
                         <select
                           value={draftBackRole}
                           onChange={(e) => updateDraft(charId, { backRoleId: e.target.value })}
-                          disabled={isMastermind || completed || submitting}
+                          disabled={!canSubmit || completed}
                           className="w-full px-3 py-1.5 bg-black/40 border border-white/10 rounded-lg text-white text-sm appearance-none cursor-pointer focus:outline-none focus:border-loop-500/50 disabled:opacity-30"
                         >
                           <option value="">里世界身份…</option>
@@ -212,7 +170,7 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
                       <select
                         value={draftRole}
                         onChange={(e) => updateDraft(charId, { roleId: e.target.value })}
-                        disabled={isMastermind || completed || submitting}
+                        disabled={!canSubmit || completed}
                         className="w-full px-3 py-1.5 bg-black/40 border border-white/10 rounded-lg text-white text-sm appearance-none cursor-pointer focus:outline-none focus:border-loop-500/50 disabled:opacity-30"
                       >
                         <option value="">选择身份…</option>
@@ -221,35 +179,25 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
                         ))}
                       </select>
                     )}
+                    {!isGuessed && !completed && canSubmit && (
+                      <button type="button"
+                        className="mt-2 rounded bg-purple-700 px-3 py-1 text-sm text-white disabled:opacity-30"
+                        disabled={target?.requiresDualGuess ? !draftFrontRole || !draftBackRole : !draftRole}
+                        onClick={() => {
+                          onSubmitGuess(charId, target?.requiresDualGuess
+                            ? { frontRoleId: draftFrontRole, backRoleId: draftBackRole }
+                            : draftRole);
+                          updateDraft(charId, { roleId: '', frontRoleId: '', backRoleId: '' });
+                        }}>
+                        确认猜测
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
         </div>
-
-        {/* Submit All Button (protagonist only, before submission) */}
-        {!isMastermind && !completed && !showResults && (
-          <div className="p-4 border-t border-white/10 bg-obsidian-900/80 flex items-center justify-between">
-            <span className="text-xs text-slate-500">
-              {charEntries.filter(([charId]) => {
-                const target = targetMap.get(charId);
-                const draftEntry = draft[charId];
-                if (target?.requiresDualGuess) {
-                  return !!draftEntry?.frontRoleId && !!draftEntry?.backRoleId;
-                }
-                return !!draftEntry?.roleId;
-              }).length} / {charEntries.length} 已填写
-            </span>
-            <button
-              onClick={handleSubmitAll}
-              disabled={!allFilled || submitting}
-              className="px-8 py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-black tracking-wider rounded-lg shadow-[0_0_20px_rgba(168,85,247,0.5)] transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              {submitting ? '判定中…' : '🎯 提交全部猜测'}
-            </button>
-          </div>
-        )}
 
         {/* Result banner */}
         {completed && (
@@ -258,7 +206,9 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
               ? 'bg-emerald-900/30 text-emerald-300 border-t border-emerald-500/30'
               : 'bg-blood-900/30 text-blood-300 border-t border-blood-500/30'
           }`}>
-            {winner === 'protagonist' ? '🏆 全部正确 — 主角团获胜！' : '💀 猜测失败 — 剧作家获胜！'}
+            {winner === 'protagonist' ? '🏆 主角团获胜！'
+              : winner === 'mastermind' ? '🎭 剧作家获胜！'
+              : winner ? `背叛者 ${winner.slice(-1)} 获胜！` : '最终猜测已结束。'}
           </div>
         )}
       </div>

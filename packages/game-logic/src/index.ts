@@ -197,6 +197,7 @@ export {
   getLocalizedTerm,
 } from './data/translationService';
 
-export { getActionDeckIdsForSeat, getMaxCardsForSeat, usesSeparateProtagonistDecks } from './playerConfig';
+export { getActionDeckIdsForSeat, getMaxCardsForSeat, getProtagonistSeats, usesSeparateProtagonistDecks } from './playerConfig';
+export { canSkipToFinalGuess } from './finalGuessPolicy';
 
 export { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';

@@ -16,6 +16,7 @@ import type { MatchState, ScriptDef } from '@tragedy/domain';
 import { createInitialMatchState } from '@tragedy/domain';
 import type { Game } from 'boardgame.io';
 import { moves } from './moves';
+import { usesPairedFinalGuesses } from './finalGuessPolicy';
 import { phases } from './phases';
 import { getActionDeckIdsForSeat } from './playerConfig';
 import type { CardResolveImmunity, PlayedCard } from './action-cards/cardResolver';
@@ -349,6 +350,8 @@ export interface TragedyGameState extends MatchState {
     /** 剧作家控制台运行态 */
     mastermindConsole: MastermindConsoleState;
 
+    /** Seats agreeing to skip during the current Time Spiral. */
+    finalGuessApprovals?: string[];
     /** Final guess state — populated in final_guess phase */
     finalGuess?: FinalGuessState;
     /** Game winner — set after final guess or protagonist survival */
@@ -504,6 +507,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
     confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
     skipAbility: { move: moves.skipAbility, redact: true, client: false },
     confirmLoopResult: { move: moves.confirmLoopResult, redact: true, client: false },
+    skipToFinalGuess: { move: moves.skipToFinalGuess, client: false },
   },
   phases,
 
@@ -683,6 +687,12 @@ function filterForPlayer(
         return card;
       }),
       timeline: filteredTimeline,
+      finalGuess: G.v1.finalGuess && {
+        ...G.v1.finalGuess,
+        targets: G.v1.finalGuess.targets?.map(({ charId }) => ({
+          charId, requiresDualGuess: usesPairedFinalGuesses(G),
+        })),
+      },
       // 主角看不到隐藏角色等秘密
       hiddenRoles: isMastermind ? G.v1.hiddenRoles : {},
       ahrVariableRoles: isMastermind ? G.v1.ahrVariableRoles : {},

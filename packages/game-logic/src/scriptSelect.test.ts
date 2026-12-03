@@ -1513,7 +1513,7 @@ describe('script playability gate', () => {
     expect(events.setPhase).toHaveBeenCalledWith('match_end');
   });
 
-  it('exposes dual-guess requirements in final_guess playerView without leaking AHR answers', () => {
+  it('uses the same guess format for all AHR roles without leaking answers', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.scriptOpen = { tragedySetId: 'another_horizon_revised' } as any;
     G.v1.characters = {
@@ -1538,13 +1538,13 @@ describe('script playability gate', () => {
 
     expect((G.v1.finalGuess as any).targets).toEqual([
       { charId: 'target', requiresDualGuess: true },
-      { charId: 'witness', requiresDualGuess: false },
+      { charId: 'witness', requiresDualGuess: true },
     ]);
 
     const protagonistView = (TragedyLooper.playerView as any)({ G, playerID: '1' }) as TragedyGameState;
     expect((protagonistView.v1.finalGuess as any).targets).toEqual([
       { charId: 'target', requiresDualGuess: true },
-      { charId: 'witness', requiresDualGuess: false },
+      { charId: 'witness', requiresDualGuess: true },
     ]);
     expect(protagonistView.v1.ahrVariableRoles).toEqual({});
   });
@@ -1562,7 +1562,7 @@ describe('script playability gate', () => {
       { characterId: 'target', roleId: 'person' },
     ] as any;
     G.v1.finalGuess = {
-      targets: [{ charId: 'target', requiresDualGuess: false }],
+      targets: [{ charId: 'target', requiresDualGuess: true }],
       guesses: [],
       completed: false,
     } as any;
@@ -1571,13 +1571,14 @@ describe('script playability gate', () => {
     const result = (moves.submitGuess.move as any)(
       { G, ctx: { phase: 'final_guess' }, events, playerID: '1' },
       'target',
-      'person',
+      { frontRoleId: 'person', backRoleId: 'person' },
     );
 
     expect(result).toBeUndefined();
     expect(G.v1.finalGuess!.guesses[0]).toEqual({
       charId: 'target',
-      guessedRole: 'person',
+      guessedFrontRoleId: 'person',
+      guessedBackRoleId: 'person',
       correct: true,
     });
     expect(G.v1.winner).toBe('protagonist');
@@ -5947,36 +5948,6 @@ describe('script playability gate', () => {
     expect(transientTimeSpiralResult).toBe(INVALID_MOVE);
     expect(safeTimeSpiralResult).toBeUndefined();
     expect(safeTimeSpiralGame.v1.settings.playerCount).toBe(2);
-  });
-
-  it('rejects jumping to final guess from time_spiral before all loops are exhausted', () => {
-    const G = TragedyLooper.setup!({} as any) as TragedyGameState;
-    G.scriptOpen = { tragedySetId: 'another_horizon_revised' } as any;
-    G.maxLoops = 3;
-    G.loopIndex = 1;
-
-    const events = { setPhase: vi.fn(), endPhase: vi.fn() };
-    const result = (moves.skipToFinalGuess as any)(
-      { G, ctx: { phase: 'time_spiral' }, events, playerID: '1' },
-    );
-
-    expect(result).toBe(INVALID_MOVE);
-    expect(events.setPhase).not.toHaveBeenCalled();
-  });
-
-  it('allows entering final guess from time_spiral only after all loops are exhausted', () => {
-    const G = TragedyLooper.setup!({} as any) as TragedyGameState;
-    G.scriptOpen = { tragedySetId: 'another_horizon_revised' } as any;
-    G.maxLoops = 3;
-    G.loopIndex = 3;
-
-    const events = { setPhase: vi.fn(), endPhase: vi.fn() };
-    const result = (moves.skipToFinalGuess as any)(
-      { G, ctx: { phase: 'time_spiral' }, events, playerID: '1' },
-    );
-
-    expect(result).toBeUndefined();
-    expect(events.setPhase).toHaveBeenCalledWith('final_guess');
   });
 
   it('stores detective guesses per incident instance and only accepts traitor C submissions', () => {
