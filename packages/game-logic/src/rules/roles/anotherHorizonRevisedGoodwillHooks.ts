@@ -3,6 +3,7 @@ import { addToken, getToken } from '../../utils/tokenHelpers';
 import { recordDeathSnapshots } from '../deathSnapshots';
 import { getEffectiveRoleId } from '../ahrEffectiveRoles';
 import { markWorldShiftThisDay } from '../ahrWorldShift';
+import { killCharacter } from '../shared/killCharacter';
 import type { ModuleGoodwillResolutionHook } from '../moduleGoodwill';
 
 const AHR_ALICE_GOODWILL_HOPE_USAGE_KEY = '__ahr_alice_goodwill_hope';
@@ -83,11 +84,9 @@ const applyMarionettePostGoodwill: ModuleGoodwillResolutionHook = hook => {
     .length;
   if (distinctTokenTypes < 2) return;
 
-  recordDeathSnapshots(hook.G, hook.charId);
-  character.alive = false;
+  const died = killCharacter({ G: hook.G, timing: 'goodwill_window', characterId: hook.charId }, hook.charId);
   markWorldShiftThisDay(hook.G, `goodwill:marionette:${hook.charId}`);
-  hook.G.publicLog.push(`💀 ${hook.charId} 死亡`);
-  hook.G.fullLog.push(`[身份能力] 提线木偶 ${hook.charId} 在友好能力结算后因拥有 ${distinctTokenTypes} 种指示物而死亡，并记录当天 world shift`);
+  hook.G.fullLog.push(`[身份能力] 提线木偶 ${hook.charId} 因拥有 ${distinctTokenTypes} 种指示物${died ? '死亡' : '避免死亡'}，并记录当天 world shift`);
 };
 
 const applyLullabyPostGoodwill: ModuleGoodwillResolutionHook = hook => {

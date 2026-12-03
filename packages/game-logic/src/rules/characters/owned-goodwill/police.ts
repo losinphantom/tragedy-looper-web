@@ -5,7 +5,8 @@ import {
 } from '../../../engine/goodwill/types';
 import { addToken } from '../../../utils/tokenHelpers';
 import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { getLocalAliveOthers, resolveTarget } from './local';
+import { getPoliceGuardTargetIds } from '../../moduleInteractionBuilders';
+import { resolveTarget } from './local';
 import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 export const policeGoodwillHandlers: GoodwillHandlerRegistry = {
@@ -33,17 +34,15 @@ export const policeGoodwillHandlers: GoodwillHandlerRegistry = {
     return noGoodwillTargets();
   },
   police_gw5: ({ G, charId, selectedTargets }) => {
-    const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
+    const candidates = getPoliceGuardTargetIds(G, charId);
+    const selected = selectedTargets?.target;
+    // Direct legacy sandbox resolution can omit a target; keep its neighbor-first default.
+    const guardTargetId = selected ?? candidates.find(id => id !== charId) ?? candidates[0];
+    if (!guardTargetId || !candidates.includes(guardTargetId)) return noGoodwillTargets();
 
-    const candidates = getLocalAliveOthers(G, charId);
-    const guardTargetId = resolveTarget('target', candidates, selectedTargets) ?? charId;
-    const guardTargetChar = G.v1.characters[guardTargetId];
-    if (guardTargetChar) {
-      addToken(guardTargetChar, 'guard', 1);
-      G.publicLog.push(`🛡️ ${charId}（刑警）使用友好能力：为 ${guardTargetId} 放置护卫指示物`);
-      G.fullLog.push(`[友好能力] 刑警 ${charId} → ${guardTargetId} +1 guard`);
-    }
+    addToken(G.v1.characters[guardTargetId], 'guard', 1);
+    G.publicLog.push(`🛡️ ${charId}（刑警）使用友好能力：为 ${guardTargetId} 放置护卫指示物`);
+    G.fullLog.push(`[友好能力] 刑警 ${charId} → ${guardTargetId} +1 guard`);
     return goodwillTargets(guardTargetId);
   },
 };

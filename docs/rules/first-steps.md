@@ -16,6 +16,7 @@
 | 事件触发与执行 | 谋杀条件满足但没有合法目标时，仍记录事件发生；不凭空生成目标。Increasing Unease 的两部分应由不同人物承受；没有合法第二人时可只执行第一部分。 | [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖无目标谋杀；[事件目标验证](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖 Increasing Unease。不等于官方第一剧本已验收。 |
 | 两人、三人主角牌组 | 每副物理牌组独立计算出牌与限用；两人局由一位主角操作三副，三人局第三副由当日队长操作。见[规则书双人／三人变体][players]。 | [两人教程对局](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)与[三人平行／顺序出牌](../../packages/game-logic/src/runtime/threePlayerMatch.test.ts)。不是浏览器操作验收。 |
 | 流言四起 | 剧作家能力阶段可选任一地点放置 1 枚密谋；每轮一次，跳过不消耗。主角看到地点标记变化，不收到阴谋名。见[官方规则第 31 页][rumor]。 | [教程双客户端回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖跳过后隔天使用、无效目标、轮内限用、换轮恢复和信息可见性。 |
+| 刑警护卫 | 5 友好能力可选同区活人，也可选刑警自己。护卫只替实际持有者抵消一次死亡。Rei 的提线木偶例外时序见 [Observer’s Handbook Q12][guard]：抵消死亡仍会触发世界移动。 | [双客户端回归](../../packages/game-logic/src/runtime/policeGuard.test.ts)覆盖护卫自己／同区角色、拒绝跨区目标、以及 Rei 的护卫消耗与世界移动。 |
 | 夜间能力顺序 | 先确认强制能力，再按结算后的状态提供可选能力。杀人狂只计算同区其他活人；被杀角色不能继续发动普通夜间能力。见[官方时序][priority]与[杀人狂条款][friend]。 | [双客户端回归](../../packages/game-logic/src/runtime/nightOrder.test.ts)覆盖尸体不占邻居名额、两名活邻居、以及仍符合条件的可选能力可以保留或跳过。 |
 | 隐藏夜间能力 | 可选能力不发动时，主角不能从额外的公开操作、视图、日志得知有隐藏能力可选。要另看真正发动后应公开的效果；不能隐藏公共结果。 | [联机视图、日志及重连回归](../../packages/game-logic/src/runtime/nightPrivacy.test.ts)。不保证玩家无法从真人思考时长推断。 |
 | 邪教徒 | 剧作家可选是否发动；按移动结算后所在区域影响该地点和同区符合条件的角色。见[规则书身份说明][cultist]。 | [双客户端范围及隐藏信息回归](../../packages/game-logic/src/runtime/cultistCardResolve.test.ts)。 |
@@ -34,3 +35,4 @@
 [rumor]: https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=31
 [friend]: https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=33
 [priority]: https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=23
+[guard]: https://tesera.ru/images/items/2034082/Observer%27s%20Handbook.pdf#page=17

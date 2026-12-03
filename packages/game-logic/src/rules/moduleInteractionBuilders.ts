@@ -40,6 +40,12 @@ function getAliveCharacterIdsAtLocation(
     .map(([id]) => id);
 }
 
+export function getPoliceGuardTargetIds(G: TragedyGameState, officerId: string): string[] {
+  const officer = G.v1.characters[officerId];
+  if (!officer?.alive) return [];
+  return filterProtectedAbilityTargets(G, getAliveCharacterIdsAtLocation(G, officer.locationId));
+}
+
 function getDeadCharacterIdsAtLocation(
   G: TragedyGameState,
   locationId: string,
@@ -460,10 +466,18 @@ export function buildGenericGoodwillTargetSlots(
         eligibleCharacterIds,
       }];
     }
+    case 'police_gw5': {
+      const eligibleCharacterIds = getPoliceGuardTargetIds(G, characterId);
+      return eligibleCharacterIds.length === 0 ? [] : [{
+        slotId: 'target',
+        label: '选择角色',
+        kind: 'character',
+        eligibleCharacterIds,
+      }];
+    }
     case 'young_lady_gw3':
     case 'pop_idol_gw4':
     case 'soldier_gw2':
-    case 'police_gw5':
     case 'temp_worker_question_gw2':
     case 'alien_gw4': {
       const eligibleCharacterIds = filterProtectedAbilityTargets(
