@@ -9,6 +9,7 @@ import {
   buildHigherBeingGoodwillTargetSlots,
   buildMikoGoodwillTargetSlots,
   buildNurseGoodwillTargetSlots,
+  buildUnsettlingRumorTargetSlots,
 } from '../../moduleInteractionBuilders';
 import type { ModuleGoodwillTargetSlotBuilder } from '../../moduleGoodwill';
 import { basicTragedyIncidentProcessors } from './incidents';
@@ -20,6 +21,7 @@ const tragedySetId = 'basic_tragedy';
 
 const interactionDescriptors: ModuleInteractionDescriptors = {
   abilityTargetSlots: {
+    btx_unsettling_rumor_once_per_loop: buildUnsettlingRumorTargetSlots,
     brain_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
     conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
   },

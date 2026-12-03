@@ -5,7 +5,7 @@ import { getPlayableHand } from '../action-cards/cardRegistry';
 import { TragedyLooper } from '../game';
 import { getActionDeckIdsForSeat } from '../playerConfig';
 
-it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('takes two local clients through a tutorial match (%s)', (scenario) => {
+it.each(['survive', 'key_person', 'protagonists', 'key_person_pass', 'rumor_btx'] as const)('takes two local clients through a tutorial match (%s)', (scenario) => {
   const multiplayer = Local();
   const mastermind = Client({ game: TragedyLooper, multiplayer, matchID: scenario, playerID: '0', numPlayers: 2 });
   const protagonist = Client({ game: TragedyLooper, multiplayer, matchID: scenario, playerID: '1', numPlayers: 2 });
@@ -15,7 +15,7 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
     const state = () => mastermind.getState()!;
     const mm = mastermind.moves;
     const player = protagonist.moves;
-    mm.selectScript('first_steps_sample');
+    mm.selectScript(scenario === 'rumor_btx' ? 'traditional_ensemble_murder' : 'first_steps_sample');
     expect(state().ctx.phase).toBe('lobby_wait');
     player.toggleReady();
     mm.startGame();
@@ -71,7 +71,8 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
     const incidentDays: number[] = [];
     let nightLosses = 0;
     let passedNightChoices = 0;
-    for (let step = 0; step < 140 && state().ctx.phase !== 'match_end'; ++step) {
+    let rumorUses = 0;
+    match: for (let step = 0; step < 140 && state().ctx.phase !== 'match_end'; ++step) {
       const { ctx, G, _stateID } = state();
       switch (ctx.phase) {
         case 'mastermind_plan': playThree(mastermind, '0'); break;
@@ -107,10 +108,48 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
           mm.advancePhase();
           break;
         }
-        case 'mastermind_abilities':
-          if (G.v1.pendingAbilities.length) mm.finishAbilities();
-          else mm.advancePhase();
+        case 'mastermind_abilities': {
+          if (G.v1.abilityPhase === 'done') {
+            mm.advancePhase();
+            break;
+          }
+          const ruleId = scenario === 'rumor_btx' ? 'btx_unsettling_rumor_once_per_loop' : 'an_unsettling_rumor_once_per_loop';
+          const choice = G.v1.pendingAbilities.find(ability => ability.ruleId === ruleId);
+          if (scenario === 'rumor_btx' || (scenario === 'survive' && G.day === 2) || (scenario === 'key_person' && G.day === 1)) {
+            expect(choice?.mandatory).toBe(false);
+            expect(choice?.targetSlots).toMatchObject([{ slotId: 'target', kind: 'location', eligibleLocationIds: expect.arrayContaining(locations) }]);
+            expect(protagonist.getState()!.G.v1.pendingAbilities).toEqual([]);
+            const before = G.v1.locations.shrine.tokens.intrigue ?? 0;
+            mm.confirmAbility(choice!.id);
+            mm.confirmAbility(choice!.id, { target: 'girl_student' });
+            expect(state()._stateID).toBe(_stateID);
+            expect(state().G.v1.loopState.abilityUsage[ruleId]).toBeUndefined();
+
+            mm.confirmAbility(choice!.id, { target: 'shrine' });
+            expect(state().G.v1.locations.shrine.tokens.intrigue).toBe(before + 1);
+            expect(state().G.v1.loopState.abilityUsage[ruleId].usedThisLoop).toBe(true);
+            const publicState = protagonist.getState()!;
+            expect(publicState.G.v1.locations.shrine.tokens.intrigue).toBe(before + 1);
+            expect(publicState.G.v1.loopState.abilityUsage).toEqual({});
+            expect(JSON.stringify([publicState.log, publicState.G.v1.timeline.facts])).not.toMatch(/unsettling_rumor|流言四起/);
+            mm.confirmAbility(choice!.id, { target: 'shrine' });
+            expect(state().G.v1.locations.shrine.tokens.intrigue).toBe(before + 1);
+            rumorUses++;
+            if (scenario === 'rumor_btx') break match;
+          } else if (scenario === 'survive') {
+            expect(!!choice).toBe(G.day === 1);
+            if (choice) {
+              mm.skipAbility(choice.id);
+              expect(state().G.v1.loopState.abilityUsage[ruleId]).toBeUndefined();
+            }
+          }
+          const next = state();
+          if (next.ctx.phase === 'mastermind_abilities') {
+            if (next.G.v1.pendingAbilities.length) mm.finishAbilities();
+            else mm.advancePhase();
+          }
           break;
+        }
         case 'goodwill_window':
           if (G.v1.goodwillInteraction.phase === 'leader_choosing') player.skipAllAbilities();
           else player.advancePhase();
@@ -145,7 +184,12 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass'] as const)('
       }
       expect(state()._stateID, `stuck: ${ctx.phase}, day ${G.day}`).toBeGreaterThan(_stateID);
     }
+    if (scenario === 'rumor_btx') {
+      expect(rumorUses).toBe(1);
+      return;
+    }
     expect(state().ctx.phase).toBe('match_end');
+    expect(rumorUses).toBe(scenario === 'survive' ? 1 : scenario === 'key_person' ? 3 : 0);
     if (scenario === 'survive' || pass) {
       if (pass) expect(passedNightChoices).toBe(4);
       expect(incidentDays).toEqual([1, 3]);

@@ -5,6 +5,7 @@ import { type ModuleInteractionDescriptors, validateDistinctSelections } from '.
 import {
   buildBrainIntrigueAbilityTargetSlots,
   buildConspiracyTheoristTargetSlots,
+  buildUnsettlingRumorTargetSlots,
 } from '../../moduleInteractionBuilders';
 import { firstStepsIncidentProcessors } from './incidents';
 import { firstStepsPlotProcessors } from './plots';
@@ -15,6 +16,7 @@ const tragedySetId = 'first_steps';
 
 const interactionDescriptors: ModuleInteractionDescriptors = {
   abilityTargetSlots: {
+    an_unsettling_rumor_once_per_loop: buildUnsettlingRumorTargetSlots,
     brain_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
     conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
   },

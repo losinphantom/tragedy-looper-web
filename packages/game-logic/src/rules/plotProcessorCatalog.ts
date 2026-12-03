@@ -631,38 +631,30 @@ const paranoiaVirusRule: RuleProcessor = {
   },
 };
 
-// ── 流言四起 — mastermind_ability（需要剧作家选目标） ──────────────────────────
-// 往任意版图放 1 密谋（每轮 1 次）
-// needsInput=true → 自动结算跳过，沙盒模式由手动操作
+// ── 流言四起 — optional mastermind ability, once per loop ──────────────────
 
-const unsettlingRumorFS: RuleProcessor = {
-  ruleId: 'an_unsettling_rumor_once_per_loop',
-  check(ctx: RuleContext): RuleCheckResult {
-    const used = ctx.G.v1.loopState?.abilityUsage?.['an_unsettling_rumor_once_per_loop']?.usedThisLoop ?? false;
-    return {
-      triggered: !used,
-      needsInput: true,
-      message: used ? '本轮已使用' : '流言四起：可在任意版图放 1 密谋',
-    };
-  },
-  execute(ctx: RuleContext): void {
-    // 实际执行需剧作家选目标版图，此处仅标记已使用
-    if (!ctx.G.v1.loopState.abilityUsage['an_unsettling_rumor_once_per_loop']) {
-      ctx.G.v1.loopState.abilityUsage['an_unsettling_rumor_once_per_loop'] = {
-        usedToday: true,
-        usedThisLoop: true,
+function buildUnsettlingRumorProcessor(ruleId: string): RuleProcessor {
+  return {
+    ruleId,
+    check({ G }): RuleCheckResult {
+      const used = G.v1.loopState.abilityUsage[ruleId]?.usedThisLoop ?? false;
+      return {
+        triggered: !used,
+        needsInput: true,
+        message: used ? '本轮已使用' : '流言四起：可在任意版图放 1 密谋',
       };
-    } else {
-      ctx.G.v1.loopState.abilityUsage['an_unsettling_rumor_once_per_loop'].usedThisLoop = true;
-    }
-  },
-};
+    },
+    execute({ G, selectedTargets }): void {
+      const target = selectedTargets?.target;
+      if (!target || !Object.prototype.hasOwnProperty.call(G.v1.locations, target) || G.v1.loopState.abilityUsage[ruleId]?.usedThisLoop) return;
+      addToken(G.v1.locations[target], 'intrigue', 1);
+      G.v1.loopState.abilityUsage[ruleId] = { usedToday: true, usedThisLoop: true };
+    },
+  };
+}
 
-const unsettlingRumorBTX: RuleProcessor = {
-  ruleId: 'btx_unsettling_rumor_once_per_loop',
-  check: unsettlingRumorFS.check,
-  execute: unsettlingRumorFS.execute,
-};
+const unsettlingRumorFS = buildUnsettlingRumorProcessor('an_unsettling_rumor_once_per_loop');
+const unsettlingRumorBTX = buildUnsettlingRumorProcessor('btx_unsettling_rumor_once_per_loop');
 
 // ── HSA Plot 空壳处理器 ─────────────────────────────────────────────────────
 // 这些规则或为剧本制作约束（无运行时效果）、或需要专项建模（诅咒牌/群众事件/

@@ -100,6 +100,15 @@ function getOverLimitCharacterIds(
   });
 }
 
+export function buildUnsettlingRumorTargetSlots({ G }: ModuleAbilityTargetSlotContext): TargetSlot[] {
+  return [{
+    slotId: 'target',
+    label: '选择放置密谋的版图',
+    kind: 'location',
+    eligibleLocationIds: Object.keys(G.v1.locations),
+  }];
+}
+
 export function buildBrainIntrigueAbilityTargetSlots(
   { G, characterId }: ModuleAbilityTargetSlotContext,
 ): TargetSlot[] {
