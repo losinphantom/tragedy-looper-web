@@ -2,10 +2,9 @@ import type { TragedyGameState } from './game';
 import { getTragedySetById } from '@tragedy/domain';
 import { getCharacterLabel, getLocalizedTerm } from './data/translationService';
 import { checkLoopEndLossConditions } from './lossConditions';
-import { autoResolve } from './engine/autoResolve';
 import { manualIncidentPrompt, manualPrompt } from './engine/manualFallback';
 import { collectEligibleAbilities } from './engine/goodwillResolver';
-import { getProcessor } from './ruleEngine';
+import { getProcessor, resolveLoopBoundary } from './ruleEngine';
 import { getToken } from './utils/tokenHelpers';
 import { buildIncidentResolutionInteractions } from './runtime/interactionBuilder';
 import {
@@ -39,14 +38,6 @@ type LoopResultResolutionInteraction = Extract<
 type LoopResultReason = LoopResultResolutionInteraction['failureReasons'][number];
 type LoopResultEffect = LoopResultResolutionInteraction['effectOptions'][number];
 type LoopResultOutcome = LoopResultResolutionInteraction['availableOutcomes'][number];
-
-function dispatchTiming(G: TragedyGameState, timing: string): void {
-  if (G.v1.settings.autoResolve) {
-    autoResolve(G, timing);
-  } else {
-    manualPrompt(G, timing);
-  }
-}
 
 function dedupeLoopResultEntries<T extends { id: string; label: string; detail?: string }>(
   entries: T[],
@@ -326,7 +317,7 @@ export function beginLoopEndCheckPhase(G: TragedyGameState): void {
     .map(([id]) => id);
 
   failureReasons.push(...collectTriggeredLoopEndReasons(G));
-  dispatchTiming(G, 'loop_end');
+  resolveLoopBoundary(G, 'loop_end');
 
   if (lossResult.lost || G.v1.loopLost) {
     G.v1.loopLost = true;

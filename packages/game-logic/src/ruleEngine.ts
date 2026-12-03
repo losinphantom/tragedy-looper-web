@@ -135,6 +135,7 @@ export function resolveTimingWindow(
   timing: string,
   incident?: { day: number; incidentId: string; culpritId: string },
   selectedTargets?: Record<string, string>,
+  { mandatoryOnly = false }: { mandatoryOnly?: boolean } = {},
 ): TimingResolution {
   const result: TimingResolution = {
     executed: [],
@@ -219,6 +220,8 @@ export function resolveTimingWindow(
     }
   }
 
+  if (mandatoryOnly) return result;
+
   // 可选规则
   for (const rule of optional) {
     if (G.v1.loopLost) break; // 已败北，跳过剩余可选
@@ -249,4 +252,9 @@ export function resolveTimingWindow(
   }
 
   return result;
+}
+
+/** Mandatory loop boundaries still resolve in manual mode; optional decisions are not automated. */
+export function resolveLoopBoundary(G: TragedyGameState, timing: 'loop_start' | 'loop_end'): TimingResolution {
+  return resolveTimingWindow(G, timing, undefined, undefined, { mandatoryOnly: !G.v1.settings.autoResolve });
 }

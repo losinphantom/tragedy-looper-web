@@ -502,6 +502,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
     advancePhase: { move: moves.advancePhase, redact: true },
     confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
     skipAbility: { move: moves.skipAbility, redact: true, client: false },
+    confirmLoopResult: { move: moves.confirmLoopResult, redact: true, client: false },
   },
   phases,
 

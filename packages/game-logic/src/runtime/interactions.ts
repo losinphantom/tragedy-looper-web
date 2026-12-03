@@ -237,7 +237,8 @@ function buildInteractionVisibility(
   G: TragedyGameState,
   interaction: RuntimeInteraction,
 ) {
-  if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'loop_result_resolution') {
+  // The public phase already announces the result; the ruling snapshot contains its private cause.
+  if (interaction.kind === 'time_spiral_discussion') {
     return createPublicTimelineVisibility();
   }
 

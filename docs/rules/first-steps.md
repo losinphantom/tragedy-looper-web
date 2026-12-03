@@ -19,6 +19,7 @@
 | 隐藏夜间能力 | 可选能力不发动时，主角不能从额外的公开操作、视图、日志得知有隐藏能力可选。要另看真正发动后应公开的效果；不能隐藏公共结果。 | [联机视图、日志及重连回归](../../packages/game-logic/src/runtime/nightPrivacy.test.ts)。不保证玩家无法从真人思考时长推断。 |
 | 邪教徒 | 剧作家可选是否发动；按移动结算后所在区域影响该地点和同区符合条件的角色。见[规则书身份说明][cultist]。 | [双客户端范围及隐藏信息回归](../../packages/game-logic/src/runtime/cultistCardResolve.test.ts)。 |
 | 官方第一剧本 | 需要分别核对夜间身份自动/可选能力、事件结果、即时败北与轮回结束判定。以 [官方场景及胜利路径（有剧透）][first] 为预期来源。 | 待按单条候选路径补一正一反，并比对剧作家、主角的公开和私有日志；不能用项目同名教程代替。 |
+| 轮回开始／结束 | 手动模式也先结算强制规则，再判胜负。守护此地的学校密谋达到 2 枚时判本轮失败；死亡的亲友要公开身份，下轮复活后获得 1 友好。见[官方规则第 31 页][rumor]和[第 33 页][friend]。 | [双客户端测试](../../packages/game-logic/src/runtime/loopBoundary.test.ts)：学校 1／2 枚、亲友存活／死亡，覆盖私下确认原因以及下轮友好。 |
 | 官方第二剧本 | 分别核对学校地点上的阴谋、医院事件和远程谋杀；特别是地点标记与人物标记不可混算，目标与败北时点要分别验证。参见[官方场景（有剧透）][second]。 | [已有定向测试](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖医院零阴谋、关键人物死亡的公开日志及远程谋杀的目标合法性；待用官方剧本条件串联并检查双方视图。 |
 
 [败北条件实现说明](../../packages/game-logic/src/LOSS_CONDITIONS_README.md) 可作定位入口，不代替正式规则和在线对局验证。新增回归最好写清：官方版次与页码、最小开局状态、谁可以做什么、结果、双方各能看见什么。
@@ -30,3 +31,4 @@
 [catalog]: https://tragedy-looper.github.io/script/
 [schema]: https://github.com/Tragedy-Looper/tragedy-looper.github.io#how-to-add-new-content
 [rumor]: https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=31
+[friend]: https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=33

@@ -34,7 +34,7 @@ import { addToken, clearAllTokens, createEmptyTokenBag } from './utils/tokenHelp
 import { getCharacterLabel, getLocalizedTerm } from './data/translationService';
 import { autoResolve } from './engine/autoResolve';
 import { manualPrompt } from './engine/manualFallback';
-import { resolveTimingWindow } from './ruleEngine';
+import { resolveLoopBoundary, resolveTimingWindow } from './ruleEngine';
 import { runModuleLifecycle } from './rules/moduleLifecycle';
 import { resetExForNewLoop } from './rules/incidentEx';
 import { syncMidnightZoneExKeyPersons } from './rules/mzExKeyPersons';
@@ -196,8 +196,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
       G.v1.readyToAdvance = false;
       G.day = 0;
       G.publicLog.push(`══ 第 ${G.loopIndex + 1} 轮回 / 共 ${G.maxLoops} 轮 ══`);
-      // dispatch loop_start timing（因果线等规则）
-      dispatchTiming(G, 'loop_start');
+      resolveLoopBoundary(G, 'loop_start');
       syncMidnightZoneExKeyPersons(G);
       // Transient: auto-advance
       events.endPhase();
