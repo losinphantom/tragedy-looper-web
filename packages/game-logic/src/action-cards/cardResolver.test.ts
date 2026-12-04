@@ -106,13 +106,9 @@ describe('cardResolver — resolveAllCards', () => {
     const immunities = [{ characterId: 'doctor', immuneToForbid: 'forbid_goodwill' }];
     const effects = resolveAllCards(cards, immunities);
 
-    // 禁止友好被免疫跳过
-    const noEffects = effects.filter(e => e.kind === 'no_effect' && e.reason?.includes('无视'));
-    expect(noEffects.length).toBe(1);
-
-    // 友好+1 应当生效（因为禁止被免疫了）
-    const counterEffects = effects.filter(e => e.kind === 'counter' && e.targetId === 'doctor');
-    expect(counterEffects.length).toBe(1);
+    // Only the public counter change is emitted, not the source of immunity.
+    expect(effects).toEqual([{ kind: 'counter', targetId: 'doctor', counter: 'goodwill', delta: 1, cardId: 'c2' }]);
+    expect(resolveAllCards(cards.slice(0, 1), immunities)).toEqual(resolveAllCards(cards.slice(0, 1)));
   });
 
   // ── Token 结算 ─────────────────────────────────────────────────────────

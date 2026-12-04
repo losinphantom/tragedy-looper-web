@@ -3,8 +3,7 @@ import { type PlayedCard, resolveAllCards, applyEffects, HOPE_PLUS_ONE, isProtag
 import { getCard, getCardLabel } from './data/cardService';
 import { getCharacterLabel } from './data/translationService';
 import { PROTAGONIST_DECK_IDS } from './playerConfig';
-import { autoResolve } from './engine/autoResolve';
-import { manualPrompt } from './engine/manualFallback';
+import { resolveTimingWindow } from './ruleEngine';
 import { applyCultistForbidIntrigueImmunity } from './rules/cultistCardResolve';
 import { runModuleLifecycle } from './rules/moduleLifecycle';
 import type { TimelineJsonValue } from './timeline/factSchema';
@@ -39,14 +38,6 @@ const PROTAGONIST_SOURCE_LABELS: Record<string, string> = {
   '2': '主人公绿',
   '3': '主人公蓝',
 };
-
-function dispatchTiming(G: TragedyGameState, timing: string): void {
-  if (G.v1.settings.autoResolve) {
-    autoResolve(G, timing);
-  } else {
-    manualPrompt(G, timing);
-  }
-}
 
 function toCompatibilityPayload(value: unknown): TimelineJsonValue {
   return JSON.parse(JSON.stringify(value)) as TimelineJsonValue;
@@ -419,7 +410,11 @@ export function beginResolveCardsPhase(G: TragedyGameState, cultistChoices: stri
     publicLog: ['▶ 行动卡结算开始'],
   });
 
-  dispatchTiming(G, 'card_resolve');
+  // Mandatory card modifiers define the result in both settings. The rule
+  // window keeps its execution details private, unlike the generic auto summary.
+  resolveTimingWindow(G, 'card_resolve', undefined, undefined, {
+    mandatoryOnly: !G.v1.settings.autoResolve,
+  });
 
   const resolveCardsState = runModuleLifecycle(G, 'resolve_cards');
   const wmOldSealActive = resolveCardsState.oldSealActive === true;

@@ -144,10 +144,9 @@ export function resolveAllCards(
           && (targetType === 'character'
             ? 'characterId' in im && im.characterId === targetId
             : 'locationId' in im && im.locationId === targetId));
-        if (isImmune) {
-          effects.push({ kind: 'no_effect', targetId, cardId: e.card.id, reason: '无视该禁止效果' });
-          continue;
-        }
+        // Ignore the forbid without narrating the hidden immunity. Any
+        // counter that actually resolves still has its normal public frame.
+        if (isImmune) continue;
         forbidFamilies.add(e.def.actionFamily.replace('forbid_', ''));
       }
     }
