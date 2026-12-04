@@ -620,6 +620,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
             day: G.day,
             daysPerLoop: G.daysPerLoop,
             v1: {
+              activePlots: G.v1.activePlots,
               scheduledIncidents: G.v1.scheduledIncidents,
               incidentHistory: G.v1.loopState?.incidentHistory,
               timeline: G.v1.timeline,

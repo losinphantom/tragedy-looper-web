@@ -24,6 +24,31 @@ export const moduleId = 'weird-mythology';
 const tragedySetId = 'weird_mythology';
 
 const lifecycleHooks: ModuleLifecycleHooks = {
+  loop_setup: [
+    ({ G }) => {
+      const script = G.scriptSecret;
+      if (!script?.subplotIds.includes('truth_of_madness')) return;
+
+      const ex = ensureExState(G);
+      const useAlternate = ex.gauge >= 2;
+      const plotId = useAlternate ? script.alternateMainPlotId : script.mainPlotId;
+      const plot = plotId ? WM_PLOTS[plotId] : undefined;
+      if (!plotId || plot?.kind !== 'main'
+          || (useAlternate && plotId === script.mainPlotId)) return;
+
+      const currentPlotId = G.v1.activePlots[0];
+      if (currentPlotId === plotId) return;
+      G.v1.activePlots = [plotId, ...G.v1.activePlots.slice(1)];
+      // Change only the main plot's rules, not the authored cast or subplots.
+      G.v1.activeRuleDefinitions = [
+        ...plot.rules.map(rule => ({
+          ruleId: rule.id, timing: rule.timing, mandatory: rule.mandatory, source: `plot:${plotId}`,
+        })),
+        ...G.v1.activeRuleDefinitions.filter(rule => rule.source !== `plot:${currentPlotId}`),
+      ];
+      G.fullLog.push(`[阴谋] 疯狂的真相：本轮使用主阴谋 ${plotId}`);
+    },
+  ],
   day_start: [
     ({ G }) => {
       if (G.day !== 1) return;

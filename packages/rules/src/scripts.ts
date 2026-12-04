@@ -37,6 +37,7 @@ export function buildSecretScriptView<TTitle, TLoops, TSpecialRule>(
 ): SecretScriptView {
   return {
     mainPlotId: script.mainPlotId,
+    ...(script.alternateMainPlotId ? { alternateMainPlotId: script.alternateMainPlotId } : {}),
     subplotIds: [...script.subplotIds],
     cast: script.cast.map((entry) => ({ ...entry })),
     incidents: script.incidents.map((entry) => ({ ...entry })),

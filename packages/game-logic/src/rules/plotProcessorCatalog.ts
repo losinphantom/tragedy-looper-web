@@ -1464,24 +1464,11 @@ const wmWhisperOfTheAbyssParanoiacAsKeyPerson: RuleProcessor = {
   execute() {},
 };
 
-// 规则X7: 疯狂的真相 — Ex≥2时Y条件变更（空壳，需要剧本预设数据）
+// 规则X7: 疯狂的真相 — 由 Weird Mythology 的 loop_setup 固定本轮主阴谋。
 const wmTruthOfMadnessSwapY: RuleProcessor = {
   ruleId: 'wm_truth_of_madness_swap_y',
-  check(ctx: RuleContext): RuleCheckResult {
-    const ex = ctx.G.v1.ex;
-    const triggered = !!ex?.enabled && (ex.gauge ?? 0) >= 2;
-    return {
-      triggered,
-      needsInput: false,
-      message: triggered
-        ? '疯狂的真相：Ex≥2，Y条件变更（需剧本预设替代Y规则）'
-        : `疯狂的真相：Ex=${ex?.gauge ?? 0}<2，不触发`,
-    };
-  },
-  execute(ctx: RuleContext): void {
-    // 实际变更需要剧本预设数据（alternateY），先记录日志
-    ctx.G.fullLog.push('🔄 疯狂的真相：Ex≥2，规则Y失败条件已变更为替代规则');
-  },
+  check() { return { triggered: false, needsInput: false, message: '开轮时选择本轮主阴谋' }; },
+  execute() {},
 };
 
 // 剧本制作约束空壳

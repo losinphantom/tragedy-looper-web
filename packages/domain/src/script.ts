@@ -37,6 +37,8 @@ export type OpenScriptView<
 
 export type SecretScriptView = {
   mainPlotId: string;
+  /** Authored alternate main plot; never included in the open script view. */
+  alternateMainPlotId?: string;
   subplotIds: string[];
   cast: Array<{
     characterId: string;
@@ -67,6 +69,8 @@ export type ScriptDef<
   specialRules: TSpecialRule[];
   scriptSpecialRules?: TSpecialRule[];
   mainPlotId: string;
+  /** Authored alternate main plot; never included in the open script view. */
+  alternateMainPlotId?: string;
   subplotIds: string[];
   cast: Array<{
     characterId: string;

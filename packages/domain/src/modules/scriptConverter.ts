@@ -69,6 +69,15 @@ const PLOT_ALIAS_MAP_BY_SET: Record<string, Record<string, string>> = {
   },
 };
 
+// The archive encodes Twisted Truth's extra plot in the raw subplot enum.
+const TWISTED_TRUTH_ALTERNATES: Record<string, string> = {
+  twisted_truth_bloody_rites: 'bloody_ritual_y',
+  twisted_truth_bomb_y: 'giant_time_bomb_y',
+  twisted_truth_choir: 'chorus_of_the_outer_gods',
+  twisted_truth_dagon: 'gospel_of_dagon',
+  twisted_truth_yellow_king: 'king_in_yellow',
+};
+
 const ROLE_ALIAS_MAP_BY_SET: Record<string, Record<string, string>> = {
   mystery_circle: {
     private_investigator: 'detective',
@@ -502,13 +511,16 @@ export function convertRawScript(raw: RawScript, fallbackId: string): ConvertedR
 
   // 主要阴谋和辅助阴谋
   const mainPlotId = resolvePlotId(raw.mainPlot ?? raw.mainPlotId ?? '', tragedySetId);
-  const subplotIds: string[] = [];
-  if (raw.subplot1 ?? raw.subplot1Id) {
-    subplotIds.push(resolvePlotId(raw.subplot1 ?? raw.subplot1Id ?? '', tragedySetId));
-  }
-  if (raw.subplot2) {
-    subplotIds.push(resolvePlotId(raw.subplot2, tragedySetId));
-  }
+  const rawSubplots = [raw.subplot1 ?? raw.subplot1Id, raw.subplot2]
+    .filter((id): id is string => !!id);
+  const subplotIds = rawSubplots.map(id => resolvePlotId(id, tragedySetId));
+  const alternates = new Set(tragedySetId === 'weird_mythology'
+    ? rawSubplots.flatMap(id => {
+      const alternate = TWISTED_TRUTH_ALTERNATES[enumToSnake(id, 'RULE_')];
+      return typeof alternate === 'string' ? [alternate] : [];
+    })
+    : []);
+  const alternateMainPlotId = alternates.size === 1 ? alternates.values().next().value : undefined;
 
   // 角色列表
   const cast = (raw.cast ?? []).map(c => ({
@@ -564,6 +576,7 @@ export function convertRawScript(raw: RawScript, fallbackId: string): ConvertedR
     daysPerLoop: raw.daysPerLoop ?? 4,
     specialRules: (raw.specialRules ?? []).map(r => resolvePlotId(r, tragedySetId)),
     mainPlotId,
+    ...(alternateMainPlotId ? { alternateMainPlotId } : {}),
     subplotIds,
     cast,
     incidents: dedupedIncidents,

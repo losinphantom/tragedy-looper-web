@@ -38,3 +38,11 @@
 按 [Z-Man《Cosmic Evil》第 14–16 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=14)，深潜者每次实际死亡时立即公开身份并增加 1 格 Ex；消耗护卫但未死亡、或再次试图杀死同一个尸体，都不重复触发。如果这一步升至 Ex 4，仍到日末才判发狂。
 
 「深渊之都的私语」让偏执狂获得关键人物的败北能力。该偏执狂实际死亡时立即结束轮回，但真实身份仍为偏执狂，结算不额外公开具体败因。没有该副阴谋的偏执狂死亡不触发此效果。
+
+## 疯狂的真相（开轮切换主阴谋）
+
+按 [Z-Man《Cosmic Evil》第 14 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=14)，剧本需指定另一条本模组的主阴谋，并让情报商登场。仅当开轮时 Ex ≥ 2，本轮才使用替代主阴谋；轮内 Ex 变化不触发切换。本轮只结算生效的主阴谋，不增派或改写剧本角色和副阴谋。
+
+导入时保留档案副阴谋枚举编码中的替代项；无后缀或互相冲突的编码不猜测替代项。缺失或无效的替代项会被剧本校验标记。替代项与当前生效的主阴谋仅剧作家可见；主角仍可按「先祖记忆」得知 X1。
+
+规则回归采用 [Bella Stellarum 官方说明（含剧透）](https://images-cdn.zmangames.com/us-east-1/filer_public/fc/29/fc2954ec-993e-4388-9b58-3d33b173cb46/en-tragedy-looper-ce-masterbook.pdf#page=10) 的主阴谋配对，使用缩短的自制局面，不是完整剧本导入。

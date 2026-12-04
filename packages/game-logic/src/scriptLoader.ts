@@ -11,7 +11,7 @@
  *   by playerView for all non-Mastermind clients.
  */
 
-import type { ScriptDef, LocalizedScriptDef } from '@tragedy/domain';
+import type { ScriptDef, LocalizedScriptDef, SecretScriptView } from '@tragedy/domain';
 import type { TragedyGameState, LoopState } from './game';
 import { buildMastermindDeck, buildProtagonistDeck } from './data/cardService';
 import type { LocationId } from './data/boardGraph';
@@ -24,7 +24,7 @@ import {
 } from './contentPackageCompliance';
 
 // ── Character starting locations (mapped from domain) ────────────────────
-import { CHARACTERS } from '@tragedy/domain';
+import { CHARACTERS, WM_PLOTS } from '@tragedy/domain';
 
 // ── Type helper: accept both plain and localized script definitions ────
 type AnyScriptDef = ScriptDef | LocalizedScriptDef;
@@ -55,12 +55,7 @@ export interface ScriptSetupResult {
     contentPackageReasonCodes: string[];
     incidentSchedule: Array<{ day: number; incidentId: string }>;
   };
-  scriptSecret: {
-    mainPlotId: string;
-    subplotIds: string[];
-    cast: ScriptDef['cast'];
-    incidents: ScriptDef['incidents'];
-  };
+  scriptSecret: SecretScriptView & { title: string };
   castDefinitions: ScriptDef['cast'];
   contentPackageCompliance: ContentPackageComplianceResult;
   manifestResourceScope?: ManifestResourceScope;
@@ -189,6 +184,7 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
   const scriptSecret = {
     title: extractTitle(script.title),
     mainPlotId: script.mainPlotId,
+    ...(script.alternateMainPlotId ? { alternateMainPlotId: script.alternateMainPlotId } : {}),
     subplotIds: script.subplotIds,
     cast: script.cast,
     incidents: script.incidents,
@@ -401,6 +397,16 @@ export function getScriptValidationIssues(script: AnyScriptDef): string[] {
     ...(script.subplotIds || []),
   ].filter(Boolean);
 
+  if (script.tragedySetId === 'weird_mythology' && script.subplotIds.includes('truth_of_madness')) {
+    const alternate = script.alternateMainPlotId;
+    if (!alternate || alternate === script.mainPlotId || WM_PLOTS[alternate]?.kind !== 'main') {
+      issues.push('wm_truth_of_madness_alternate_required');
+    }
+    if (!script.cast.some(entry => entry.characterId === 'informer')) {
+      issues.push('wm_truth_of_madness_informer_required');
+    }
+  }
+
   if (script.tragedySetId === 'midnight_zone' && activePlots.includes('a_mans_battle')) {
     const hasInvalidNinjaAssignment = (script.cast || []).some((castEntry) => {
       if (castEntry.roleId !== 'ninja') return false;
@@ -486,6 +492,12 @@ export function getScriptPlayability(scriptId: string): ScriptPlayability {
     def.mainPlotId,
     ...(def.subplotIds || []),
   ].filter(Boolean);
+
+  if (def.tragedySetId === 'weird_mythology' && activePlots.includes('truth_of_madness')
+      && def.alternateMainPlotId && !activePlots.includes(def.alternateMainPlotId)
+      && WM_PLOTS[def.alternateMainPlotId]?.kind === 'main') {
+    activePlots.push(def.alternateMainPlotId);
+  }
 
   // 提取 hiddenRoles
   const hiddenRoles: Record<string, string> = {};

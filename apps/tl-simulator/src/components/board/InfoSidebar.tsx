@@ -31,6 +31,7 @@ export interface SidebarGameState {
   day: number;
   daysPerLoop: number;
   v1: {
+    activePlots: string[];
     scheduledIncidents: { day: number; incidentId: string }[];
     incidentHistory?: Array<{ loop: number; day: number; incidentId: string; wasImmune: boolean }>;
     timeline?: {
@@ -403,7 +404,7 @@ export const InfoSidebar: React.FC<InfoSidebarProps> = ({
                 核心阴谋 (Plots)
               </h3>
               <div className="flex items-center gap-2 flex-wrap text-[12px]">
-                <span className="text-blood-400 font-serif font-bold">{t(G.scriptSecret.mainPlotId)}</span>
+                <span className="text-blood-400 font-serif font-bold">{t(G.v1.activePlots[0] ?? G.scriptSecret.mainPlotId)}</span>
                 {G.scriptSecret.subplotIds?.map((sub: string) => (
                   <span key={sub} className="text-rose-400/80 font-serif text-[11px] before:content-['·'] before:text-slate-600 before:mr-1.5">{t(sub)}</span>
                 ))}
