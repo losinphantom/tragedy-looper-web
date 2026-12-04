@@ -6,6 +6,7 @@ import {
   buildBrainIntrigueAbilityTargetSlots,
   buildConspiracyTheoristTargetSlots,
   buildMcParanoiacTargetSlots,
+  buildUnsettlingRumorTargetSlots,
 } from '../../moduleInteractionBuilders';
 import type {
   ModuleLifecycleHooks,
@@ -155,9 +156,11 @@ const loopResultEffects: ModuleLoopResultEffects = {
 const interactionDescriptors: ModuleInteractionDescriptors = {
   optionalDayEndAbilityRuleIds: ['wm_time_traveler_last_day_loss', 'wm_sacrifice_mass_kill'],
   liveMastermindAbilityRuleIds: [
+    'wm_spreading_rumors_intrigue',
     'wm_deep_one_intrigue_ability', 'wm_faceless_low_ex_conspiracy', 'wm_faceless_high_ex_deep_one',
   ],
   abilityTargetSlots: {
+    wm_spreading_rumors_intrigue: buildUnsettlingRumorTargetSlots,
     wm_deep_one_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
     wm_faceless_low_ex_conspiracy: buildConspiracyTheoristTargetSlots,
     wm_faceless_high_ex_deep_one: buildBrainIntrigueAbilityTargetSlots,

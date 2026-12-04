@@ -1435,27 +1435,7 @@ const wmBloodyRitualYLoss: RuleProcessor = {
 };
 
 // 规则X1: 流言四起 — 往任意版图放1密谋（每轮限1次）
-const wmSpreadingRumorsIntrigue: RuleProcessor = {
-  ruleId: 'wm_spreading_rumors_intrigue',
-  check(ctx: RuleContext): RuleCheckResult {
-    const used = ctx.G.v1.loopState?.abilityUsage?.['wm_spreading_rumors_intrigue']?.usedThisLoop ?? false;
-    return {
-      triggered: !used,
-      needsInput: true,
-      message: used ? '本轮已使用' : '流言四起：可在任意版图放 1 密谋',
-    };
-  },
-  execute(ctx: RuleContext): void {
-    if (!ctx.G.v1.loopState.abilityUsage['wm_spreading_rumors_intrigue']) {
-      ctx.G.v1.loopState.abilityUsage['wm_spreading_rumors_intrigue'] = {
-        usedToday: true,
-        usedThisLoop: true,
-      };
-    } else {
-      ctx.G.v1.loopState.abilityUsage['wm_spreading_rumors_intrigue'].usedThisLoop = true;
-    }
-  },
-};
+const wmSpreadingRumorsIntrigue = buildUnsettlingRumorProcessor('wm_spreading_rumors_intrigue');
 
 // 规则X5: 深渊之都的私语 — 借用的败北条件在 killCharacter 中即时判定。
 const wmWhisperOfTheAbyssParanoiacAsKeyPerson: RuleProcessor = {

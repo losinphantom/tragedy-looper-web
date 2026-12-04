@@ -50,3 +50,9 @@
 ## 灭绝之火（整局一次）
 
 按 [Z-Man《Cosmic Evil》第 19 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=19)，首次发生才结算死亡效果，换轮回不会恢复。以后满足门槛仍记作事件发生，但没有这个事件自身的死亡效果。未发生不消耗首次效果；首次发生时仍按正常的不死和护卫规则结算。
+
+## 流言四起（每轮一次）
+
+按 [Z-Man《Cosmic Evil》第 14 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=14)，剧作家可明确选择任意版图放 1 枚密谋，每轮一次。放弃、未选目标或非法目标不消耗使用次数。只公布实际放置，不公开副阴谋名称。
+
+联机回归对照 [Banquet School Life 官方说明（含剧透）](https://images-cdn.zmangames.com/us-east-1/filer_public/fc/29/fc2954ec-993e-4388-9b58-3d33b173cb46/en-tragedy-looper-ce-masterbook.pdf#page=8)：「失踪」先让学校得到 1 枚密谋，次日使用「流言四起」才补到 2 枚并触发巨大定时炸弹。测试使用缩短的自制局面，不是完整剧本通关。
