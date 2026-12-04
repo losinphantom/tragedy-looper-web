@@ -412,18 +412,20 @@ export function getScriptValidationIssues(script: AnyScriptDef): string[] {
     }
   }
 
-  if (script.tragedySetId === 'midnight_zone') {
-    const compulsiveCharacterIds = (script.cast || [])
-      .filter(castEntry => castEntry.roleId === 'compulsive')
-      .map(castEntry => castEntry.characterId);
+  const culpritRequirement = script.tragedySetId === 'midnight_zone'
+    ? { roleId: 'compulsive', issue: 'mz_compulsive_incident_target' }
+    : script.tragedySetId === 'weird_mythology'
+      ? { roleId: 'sacrifice', issue: 'wm_sacrifice_must_be_culprit' }
+      : null;
+  if (culpritRequirement) {
     const culpritCharacterIds = new Set(
-      (script.incidents || []).map(incident => incident.culpritCharacterId).filter(Boolean),
+      (script.incidents || []).map(incident => incident.culpritCharacterId),
     );
-    const hasUnassignedCompulsive = compulsiveCharacterIds.some(
-      characterId => !culpritCharacterIds.has(characterId),
+    const hasUnassignedCulprit = (script.cast || []).some(entry =>
+      entry.roleId === culpritRequirement.roleId && !culpritCharacterIds.has(entry.characterId),
     );
-    if (hasUnassignedCompulsive) {
-      issues.push('mz_compulsive_incident_target');
+    if (hasUnassignedCulprit) {
+      issues.push(culpritRequirement.issue);
     }
   }
 
