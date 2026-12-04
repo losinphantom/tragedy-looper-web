@@ -24,11 +24,13 @@ function openMatch(day: number, culpritParanoia: number, autoResolve = true, alt
       G.v1.leader = '1';
       G.v1.settings.autoResolve = autoResolve;
       G.v1.characters = {
-        girl_student: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: culpritParanoia } },
-        office_worker: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: 2 } },
+        girl_student: { locationId: day === 2 ? 'city' : 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: culpritParanoia } },
+        office_worker: { locationId: 'city', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: 2 } },
+        police_officer: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
         boy_student: { locationId: 'school', alive: true, tokens: createEmptyTokenBag() },
       };
       G.v1.locations.school = { tokens: createEmptyTokenBag() };
+      G.v1.locations.city = { tokens: createEmptyTokenBag() };
       G.v1.scheduledIncidents = [{ day: 2, incidentId: 'murder' }, { day: 3, incidentId: 'suicide' }];
       G.v1.incidentCulprits = { '2_murder': 'office_worker', '3_suicide': alternateCulprit ? 'boy_student' : 'girl_student' };
       G.v1.hiddenRoles = { girl_student: 'key_person' };
@@ -101,9 +103,9 @@ it('keeps manual mode and Day 2 Murder choices intact', () => {
     expect(manual.player.getState()!.ctx.phase).toBe('loop_end_check');
     expect(murder.player.getState()!.ctx.phase).toBe('incidents');
     const pending = murder.director.getState()!.G.v1.pendingIncidents[0];
-    expect(pending.targetSlots[0].eligibleCharacterIds).toEqual(expect.arrayContaining(['girl_student', 'boy_student']));
-    murder.director.moves.resolveIncident('2_murder', true, { target: 'boy_student' });
-    expect(murder.player.getState()!.G.v1.characters.boy_student.alive).toBe(false);
+    expect(pending.targetSlots[0].eligibleCharacterIds).toEqual(expect.arrayContaining(['girl_student', 'police_officer']));
+    murder.director.moves.resolveIncident('2_murder', true, { target: 'police_officer' });
+    expect(murder.player.getState()!.G.v1.characters.police_officer.alive).toBe(false);
     expect(murder.player.getState()!.G.v1.characters.girl_student.alive).toBe(true);
   } finally {
     manual.close();

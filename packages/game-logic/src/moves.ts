@@ -46,7 +46,7 @@ import {
   markAbilityUsed,
 } from './engine/goodwillResolver';
 import { validatePlayCard, validateRecallCard } from './action-cards';
-import { applyIncidentExDelta, configureExForSet, ensureExState } from './rules/incidentEx';
+import { applyIncidentExDelta, applyWmGoodwillRefusalEx, configureExForSet, ensureExState } from './rules/incidentEx';
 import {
   getModuleIncidentRequiredSlotIds,
   isModuleCrossPhaseAbility,
@@ -2710,7 +2710,7 @@ const resolveAbility: Move<TragedyGameState> = (
   allowed: boolean,
 ) => {
   if (playerID !== '0') return INVALID_MOVE;
-  if (ctx.phase !== 'goodwill_window') return INVALID_MOVE;
+  if (ctx.phase !== 'goodwill_window' || typeof allowed !== 'boolean') return INVALID_MOVE;
   const goodwillInteraction = getPendingGoodwillInteraction(G);
   if (!goodwillInteraction || goodwillInteraction.phase !== 'mastermind_resolving') return INVALID_MOVE;
   if (!goodwillInteraction.currentDeclaration) return INVALID_MOVE;
@@ -2844,6 +2844,7 @@ const resolveAbility: Move<TragedyGameState> = (
       });
     }
   } else {
+    applyWmGoodwillRefusalEx(G);
     const publicFact = appendProjectedTimelineFact(G, {
       type: 'ability_resolved',
       flowId,

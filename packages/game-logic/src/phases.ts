@@ -341,6 +341,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
       G.publicLog.push(`── 第 ${G.day} 天结束 ──`);
     },
     next: ({ G }) => {
+      if (G.v1.loopLost || G.v1.protagonistKilled) return 'loop_end_check';
       if (G.daysPerLoop > 0 && G.day >= G.daysPerLoop) {
         return 'loop_end_check';
       }
