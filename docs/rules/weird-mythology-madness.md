@@ -26,3 +26,9 @@
 
 - 事件发生本身不增加 Ex。按[规则书第 12、19 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=12)，疯狂杀人不自带 Ex，「发现」只增加 1 格；能力和友好拒绝按各自规则处理。其他模组的事件奖励不变。
 - 按[规则书第 13 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=13)，外神合唱曲只要求至少 5 名生存角色各有密谋；其他生存角色不必也有密谋。达贡的福音书比较神社密谋数量与 Ex，染血的仪式比较尸体数量与 Ex，两者在 Ex 为 0 时都直接判主人公本轮败北。
+
+## 深潜者与无面者（剧作家能力）
+
+按 [Z-Man《Cosmic Evil》第 16–17 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=16)，深潜者可为自己所在的版图或同区一名生存角色放置 1 枚密谋，也可不发动。无面者在 Ex 0–1 时可以为同区一名生存角色放 1 枚不安，Ex 2+ 时改用深潜者的可选行动，身份不变。
+
+剧作家要明确选目标，结算时以当前盘面再次验证。引擎不把空选项、离开本区的角色或尸体换成其他目标。主角端只看到指示物变化，不显示能力名称或发动者。

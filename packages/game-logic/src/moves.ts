@@ -48,8 +48,10 @@ import {
 import { validatePlayCard, validateRecallCard } from './action-cards';
 import { applyIncidentExDelta, applyWmGoodwillRefusalEx, configureExForSet, ensureExState } from './rules/incidentEx';
 import {
+  buildModuleAbilityTargetSlots,
   getModuleIncidentRequiredSlotIds,
   isModuleCrossPhaseAbility,
+  shouldRecheckModuleMastermindAbility,
   validateModuleIncidentSelections,
 } from './rules/moduleInteraction';
 import { markWorldShiftThisDay } from './rules/ahrWorldShift';
@@ -2055,6 +2057,13 @@ const confirmAbility: Move<TragedyGameState> = (
       if (!available) return INVALID_MOVE;
       targetSlots = available.targetSlots;
     }
+  }
+  if (ctx.phase === 'mastermind_abilities' && shouldRecheckModuleMastermindAbility(G, ability.ruleId)) {
+    const processor = getProcessor(ability.ruleId);
+    const characterId = ability.characterId;
+    if (!processor?.check({ G, timing: 'mastermind_ability', characterId }).triggered) return INVALID_MOVE;
+    targetSlots = buildModuleAbilityTargetSlots(G, ability.ruleId, characterId);
+    if (targetSlots.length === 0) return INVALID_MOVE;
   }
   if (!validateSelectedTargetSlots(targetSlots, selectedTargets)) return INVALID_MOVE;
 

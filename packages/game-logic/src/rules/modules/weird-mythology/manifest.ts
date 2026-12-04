@@ -3,6 +3,7 @@ import { WM_INCIDENTS, WM_PLOTS, WM_ROLES, getScriptsByModule } from '@tragedy/d
 import type { ModuleManifest } from '../../moduleManifest';
 import { type ModuleInteractionDescriptors, validateDistinctSelections } from '../../moduleInteraction';
 import {
+  buildBrainIntrigueAbilityTargetSlots,
   buildConspiracyTheoristTargetSlots,
   buildMcParanoiacTargetSlots,
 } from '../../moduleInteractionBuilders';
@@ -128,7 +129,13 @@ const loopResultEffects: ModuleLoopResultEffects = {
 
 const interactionDescriptors: ModuleInteractionDescriptors = {
   optionalDayEndAbilityRuleIds: ['wm_time_traveler_last_day_loss', 'wm_sacrifice_mass_kill'],
+  liveMastermindAbilityRuleIds: [
+    'wm_deep_one_intrigue_ability', 'wm_faceless_low_ex_conspiracy', 'wm_faceless_high_ex_deep_one',
+  ],
   abilityTargetSlots: {
+    wm_deep_one_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
+    wm_faceless_low_ex_conspiracy: buildConspiracyTheoristTargetSlots,
+    wm_faceless_high_ex_deep_one: buildBrainIntrigueAbilityTargetSlots,
     wm_conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
     wm_paranoiac_intrigue_or_unease: buildMcParanoiacTargetSlots,
   },

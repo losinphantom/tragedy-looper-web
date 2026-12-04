@@ -1632,6 +1632,22 @@ const mzRoleProcessors: RuleProcessor[] = [
 roleProcessors.push(...mzRoleProcessors);
 
 // ── WM 独有身份处理器（对齐 docs/模组/Weird_Mythology.md）──────────────────
+function placeWmLocalIntrigue(ctx: RuleContext, roleLabel: string): void {
+  const actorId = ctx.characterId;
+  const actor = actorId ? ctx.G.v1.characters[actorId] : undefined;
+  const targetId = ctx.selectedTargets?.target;
+  if (!actorId || !actor?.alive || !targetId) return;
+
+  const target = ctx.G.v1.characters[targetId];
+  if (target?.alive && target.locationId === actor.locationId) {
+    applyCharacterTokenDelta(ctx.G, targetId, 'intrigue', 1);
+    ctx.G.fullLog.push(`[身份能力] ${roleLabel} ${cn(actorId)} 在 ${cn(targetId)} 身上放置 1 密谋`);
+  } else if (targetId === actor.locationId && ctx.G.v1.locations[targetId]) {
+    addToken(ctx.G.v1.locations[targetId], 'intrigue', 1);
+    ctx.G.fullLog.push(`[身份能力] ${roleLabel} ${cn(actorId)} 在版图 ${targetId} 放置 1 密谋`);
+  }
+}
+
 const wmRoleProcessors: RuleProcessor[] = [
   // ── 祭品 (Sacrifice) ──────────────────────────────────────────────────────
   // 不死（已在 hasImmortality IMMORTAL_ROLES 中添加 'sacrifice'）
@@ -1685,25 +1701,7 @@ const wmRoleProcessors: RuleProcessor[] = [
       return ok(true, `深潜者(${cn(charId)})可往同区角色/版图放1密谋`, true);
     },
     execute(ctx) {
-      const charId = ctx.characterId!;
-      const c = ctx.G.v1.characters[charId];
-      if (!c) return;
-      const target = ctx.selectedTargets?.target;
-      const location = ctx.selectedTargets?.location;
-      if (location && ctx.G.v1.locations[location]) {
-        addToken(ctx.G.v1.locations[location], 'intrigue', 1);
-        ctx.G.fullLog.push(`[身份能力] 深潜者 ${cn(charId)} 在版图 ${location} 放置 1 密谋`);
-      } else if (target && ctx.G.v1.characters[target]?.locationId === c.locationId) {
-        addToken(ctx.G.v1.characters[target], 'intrigue', 1);
-        ctx.G.fullLog.push(`[身份能力] 深潜者 ${cn(charId)} 在 ${cn(target)} 身上放置 1 密谋`);
-      } else {
-        // 自动模式：默认往版图放
-        const locId = c.locationId;
-        if (ctx.G.v1.locations[locId]) {
-          addToken(ctx.G.v1.locations[locId], 'intrigue', 1);
-          ctx.G.fullLog.push(`[身份能力] 深潜者 ${cn(charId)} 在版图 ${locId} 放置 1 密谋`);
-        }
-      }
+      placeWmLocalIntrigue(ctx, '深潜者');
     },
   },
 
@@ -1799,22 +1797,18 @@ const wmRoleProcessors: RuleProcessor[] = [
       return ok(true, `无面者(${cn(charId)}) Ex≤1 → 传谣人能力：同区角色+1不安`, true);
     },
     execute(ctx) {
-      const charId = ctx.characterId!;
-      const locationId = ctx.G.v1.characters[charId]?.locationId;
-      const targets = locationId ? allAliveAtLocation(ctx, locationId) : [];
-      const selectedTarget = ctx.selectedTargets?.target;
-      const targetId = selectedTarget && targets.includes(selectedTarget)
-        ? selectedTarget
-        : targets[0];
-      if (targetId) {
-        applyCharacterTokenDelta(ctx.G, targetId, 'paranoia', 1);
-        ctx.G.publicLog.push(`📋 ${cn(targetId)} 获得了 1 枚不安`);
-        ctx.G.fullLog.push(`[身份能力] 无面者(传谣人) ${cn(charId)} → ${cn(targetId)} +1 不安`);
-      }
+      const charId = ctx.characterId;
+      const actor = charId ? ctx.G.v1.characters[charId] : undefined;
+      const targetId = ctx.selectedTargets?.target;
+      const target = targetId ? ctx.G.v1.characters[targetId] : undefined;
+      if (!charId || !actor?.alive || !targetId || !target?.alive || target.locationId !== actor.locationId) return;
+      applyCharacterTokenDelta(ctx.G, targetId, 'paranoia', 1);
+      ctx.G.publicLog.push(`📋 ${cn(targetId)} 获得了 1 枚不安`);
+      ctx.G.fullLog.push(`[身份能力] 无面者(传谣人) ${cn(charId)} → ${cn(targetId)} +1 不安`);
     },
   },
 
-  // 【强制：常驻】Ex≥2→深潜者能力（同区角色/版图+1密谋）
+  // Ex≥2：借用深潜者的可选剧作家能力
   {
     ruleId: 'wm_faceless_high_ex_deep_one',
     check(ctx) {
@@ -1827,25 +1821,7 @@ const wmRoleProcessors: RuleProcessor[] = [
       return ok(true, `无面者(${cn(charId)}) Ex≥2 → 深潜者能力：同区+1密谋`, true);
     },
     execute(ctx) {
-      const charId = ctx.characterId!;
-      const c = ctx.G.v1.characters[charId];
-      if (!c) return;
-      const target = ctx.selectedTargets?.target;
-      const location = ctx.selectedTargets?.location;
-      if (location && ctx.G.v1.locations[location]) {
-        addToken(ctx.G.v1.locations[location], 'intrigue', 1);
-        ctx.G.fullLog.push(`[身份能力] 无面者(深潜者) ${cn(charId)} 在版图 ${location} 放置 1 密谋`);
-      } else if (target && ctx.G.v1.characters[target]?.locationId === c.locationId) {
-        addToken(ctx.G.v1.characters[target], 'intrigue', 1);
-        ctx.G.fullLog.push(`[身份能力] 无面者(深潜者) ${cn(charId)} 在 ${cn(target)} 身上放置 1 密谋`);
-      } else {
-        // 自动模式：默认往版图放
-        const locId = c.locationId;
-        if (ctx.G.v1.locations[locId]) {
-          addToken(ctx.G.v1.locations[locId], 'intrigue', 1);
-          ctx.G.fullLog.push(`[身份能力] 无面者(深潜者) ${cn(charId)} 在版图 ${locId} 放置 1 密谋`);
-        }
-      }
+      placeWmLocalIntrigue(ctx, '无面者(深潜者)');
     },
   },
 ];

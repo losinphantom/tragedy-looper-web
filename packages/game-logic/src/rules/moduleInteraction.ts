@@ -21,6 +21,7 @@ export type ModuleIncidentRequiredSlotResolver = (context: ModuleIncidentConstra
 
 export interface ModuleInteractionDescriptors {
   abilityTargetSlots?: Record<string, ModuleAbilityTargetSlotBuilder>;
+  liveMastermindAbilityRuleIds?: string[];
   crossPhaseAbilityRuleIds?: string[];
   optionalDayEndAbilityRuleIds?: string[];
   incidentSelectionValidators?: Record<string, ModuleIncidentSelectionValidator>;
@@ -49,6 +50,12 @@ export function buildModuleAbilityTargetSlots(
     }
   }
   return [];
+}
+
+export function shouldRecheckModuleMastermindAbility(G: TragedyGameState, ruleId: string): boolean {
+  return getActiveInteractionDescriptors(G).some(descriptors =>
+    descriptors.liveMastermindAbilityRuleIds?.includes(ruleId),
+  );
 }
 
 export function isModuleCrossPhaseAbility(
