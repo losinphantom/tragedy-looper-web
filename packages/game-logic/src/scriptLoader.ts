@@ -81,7 +81,7 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
   // ── Characters ──
   const characters: TragedyGameState['v1']['characters'] = {};
   for (const entry of script.cast) {
-    if (entry.appearsOnDay !== undefined) continue;
+    if (entry.appearsOnDay !== undefined || (entry.appearsFromLoop ?? 1) > 1) continue;
     const characterData = CHARACTERS[entry.characterId];
     const startLoc = (characterData?.startingLocations?.[0] as LocationId) || 'city';
     characters[entry.characterId] = {
@@ -212,6 +212,7 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
       backRoleId: c.backRoleId,
       appearsFromLoop: c.appearsFromLoop,
       ...(c.appearsOnDay !== undefined ? { appearsOnDay: c.appearsOnDay } : {}),
+      ...(c.appearsInFinalGuess !== undefined ? { appearsInFinalGuess: c.appearsInFinalGuess } : {}),
     })),
     contentPackageCompliance,
     manifestResourceScope: manifestOwnedLookup.scope,

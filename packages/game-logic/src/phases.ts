@@ -53,7 +53,7 @@ import {
   beginIncidentsPhase,
   beginLoopEndCheckPhase,
 } from './phaseCheckpointHandlers';
-import { placeDayScheduledCharacter } from './runtime/castArrival';
+import { placeScheduledCharacter } from './runtime/castArrival';
 import { hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 import { usesPairedFinalGuesses } from './finalGuessPolicy';
@@ -233,7 +233,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
       G.publicLog.push(`══ 第 ${G.day} 天 ══`);
       for (const def of G.v1.castDefinitions || []) {
         if (def.appearsOnDay === G.day && G.loopIndex + 1 >= (def.appearsFromLoop ?? 1)
-          && placeDayScheduledCharacter(G, def.characterId)) {
+          && placeScheduledCharacter(G, def.characterId)) {
           G.publicLog.push(`👤 ${getCharacterLabel(def.characterId)} 登场`);
         }
       }
@@ -418,10 +418,11 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
     turn: allPlayersActive,
     onBegin: ({ G, events }) => {
       clearPendingInteractions(G);
-      // The Final Guess resets the cast independently of the last day's board.
+      // loopIndex counts completed loops here; entering Final Guess does not start the next loop.
       for (const def of G.v1.castDefinitions || []) {
-        if (def.appearsOnDay !== undefined && G.loopIndex + 1 >= (def.appearsFromLoop ?? 1)) {
-          placeDayScheduledCharacter(G, def.characterId);
+        const dayScheduledInPlayedLoop = def.appearsOnDay !== undefined && G.loopIndex >= (def.appearsFromLoop ?? 1);
+        if (def.appearsInFinalGuess === true || dayScheduledInPlayedLoop) {
+          placeScheduledCharacter(G, def.characterId);
         }
       }
       // 1. 重置游戏区域

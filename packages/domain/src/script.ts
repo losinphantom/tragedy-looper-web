@@ -47,6 +47,8 @@ export type SecretScriptView = {
     appearsFromLoop?: number;
     /** Authored day when this character enters the board in each eligible loop. */
     appearsOnDay?: number;
+    /** Scenario exception: place this character when Final Guess starts, even if not yet due. */
+    appearsInFinalGuess?: boolean;
   }>;
   incidents: Array<{
     day: number;
@@ -79,6 +81,8 @@ export type ScriptDef<
     appearsFromLoop?: number;
     /** Authored day when this character enters the board in each eligible loop. */
     appearsOnDay?: number;
+    /** Scenario exception: place this character when Final Guess starts, even if not yet due. */
+    appearsInFinalGuess?: boolean;
   }>;
   incidents: Array<{
     day: number;

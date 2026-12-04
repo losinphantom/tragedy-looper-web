@@ -1,4 +1,4 @@
-import { isDayScheduledCharacterOffBoard } from './runtime/castArrival';
+import { isScheduledCharacterOffBoard } from './runtime/castArrival';
 /**
  * Rule Engine — 自动结算引擎
  *
@@ -146,7 +146,7 @@ export function resolveTimingWindow(
 
   // 收集匹配时序的活跃规则
   let matched = (G.v1.activeRuleDefinitions || []).filter(r => r.timing === timing
-    && !isDayScheduledCharacterOffBoard(G, r.characterId));
+    && !isScheduledCharacterOffBoard(G, r.characterId));
   // Incident timing windows only execute rules for the current occurrence.
   if ((timing === 'incident_resolve' || timing === 'post_incident_resolve') && incident) {
     matched = matched.filter(r => !r.incidentId || r.incidentId === incident.incidentId);

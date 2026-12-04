@@ -1,4 +1,4 @@
-import { isDayScheduledCharacterOffBoard } from './runtime/castArrival';
+import { isScheduledCharacterOffBoard } from './runtime/castArrival';
 import type { TragedyGameState } from './game';
 import { getProtagonistSeats, shouldRotateLeader } from './playerConfig';
 import { autoResolve } from './engine/autoResolve';
@@ -77,7 +77,7 @@ function buildPendingAbilitiesForTiming(
 ): typeof G.v1.pendingAbilities {
   const matched = (G.v1.activeRuleDefinitions || [])
     .filter((rule) => {
-      if (rule.timing !== timing || isDayScheduledCharacterOffBoard(G, rule.characterId)) return false;
+      if (rule.timing !== timing || isScheduledCharacterOffBoard(G, rule.characterId)) return false;
       if (timing !== 'day_end') return true;
       return rule.mandatory
         || isModuleCrossPhaseAbility(G, rule.ruleId)

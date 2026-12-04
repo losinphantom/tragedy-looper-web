@@ -729,19 +729,7 @@ const selectScript: Move<TragedyGameState> = ({ G, ctx, events, playerID }, scri
     operation: 'select_script',
     summary: `剧本已选定：${scriptId}`,
     visibility: createPublicTimelineVisibility(),
-    compatibility: {
-      publicLog: [
-        !runtimeCapability.canAutoResolve
-          ? `📜 剧本已选定（自动结算不可用：${runtimeCapability.autoResolveBlockReasons.join(', ') || 'runtime_playability_gate'}）`
-          : '📜 剧本已选定',
-      ],
-      fullLog: [
-        ...(runtimeCapability.informationalReasons.length > 0
-          ? [`ℹ️ 剧本接入提示: ${runtimeCapability.informationalReasons.join(', ')}`]
-          : []),
-        `🔧 已注册 ${activeRules.length} 条活跃规则（plot+role+incident）`,
-      ],
-    },
+    compatibility: { publicLog: ['📜 剧本已选定'] },
     changes: [{
       targetType: 'global',
       targetId: 'script',
@@ -755,6 +743,26 @@ const selectScript: Move<TragedyGameState> = ({ G, ctx, events, playerID }, scri
       previousValue: previousAutoResolve,
       nextValue: G.v1.settings.autoResolve,
     }],
+  });
+
+  // Playability diagnostics are derived from hidden roles and other private script data.
+  appendMoveManualFact({
+    G,
+    sourceId: 'selectScript',
+    phase: ctx.phase || undefined,
+    phaseStep: 'select-script-diagnostics',
+    operation: 'select_script_diagnostics',
+    summary: '剧本接入诊断',
+    visibility: createMastermindTimelineVisibility(),
+    compatibility: {
+      fullLog: [
+        ...(!runtimeCapability.canAutoResolve
+          ? [`📜 自动结算不可用：${runtimeCapability.autoResolveBlockReasons.join(', ') || 'runtime_playability_gate'}`] : []),
+        ...(runtimeCapability.informationalReasons.length
+          ? [`ℹ️ 剧本接入提示: ${runtimeCapability.informationalReasons.join(', ')}`] : []),
+        `🔧 已注册 ${activeRules.length} 条活跃规则（plot+role+incident）`,
+      ],
+    },
   });
 
   // 推进到 lobby_wait 阶段

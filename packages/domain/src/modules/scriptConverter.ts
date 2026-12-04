@@ -487,7 +487,14 @@ export interface RawScript {
   subplot1Id?: string;
   subplot2?: string;
   specialRules?: string[];
-  cast?: Array<{ id: string; role: string; notes?: string; appearsOnDay?: number }>;
+  cast?: Array<{
+    id: string;
+    role: string;
+    notes?: string;
+    appearsFromLoop?: number;
+    appearsOnDay?: number;
+    appearsInFinalGuess?: boolean;
+  }>;
   incidents?: Array<{ day: number; incident: string; culprit: string }>;
   scheduledEvents?: Array<{ day: number; event?: string; incident?: string; culprit?: string; character?: string }>;
   // 来源标记（运行时注入）
@@ -526,7 +533,9 @@ export function convertRawScript(raw: RawScript, fallbackId: string): ConvertedR
   const cast = (raw.cast ?? []).map(c => ({
     characterId: resolveCharId(c.id),
     ...resolveRoleAssignment(c.role, tragedySetId),
+    ...(c.appearsFromLoop !== undefined ? { appearsFromLoop: c.appearsFromLoop } : {}),
     ...(c.appearsOnDay !== undefined ? { appearsOnDay: c.appearsOnDay } : {}),
+    ...(c.appearsInFinalGuess !== undefined ? { appearsInFinalGuess: c.appearsInFinalGuess } : {}),
   }));
 
   // 事件列表：合并 incidents 和 scheduledEvents

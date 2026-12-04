@@ -20,6 +20,7 @@ export type ContentPackageComplianceReasonCode =
   | 'resource_outside_module_incident_pool'
   | 'resource_outside_module_plot_pool'
   | 'invalid_cast_appearance_day'
+  | 'invalid_cast_appearance_loop'
   | 'transitional_registration_path'
   | 'special_rule_layering_mismatch';
 
@@ -98,6 +99,19 @@ export function classifyContentPackage(script: AnyScriptDef): ContentPackageComp
       reasons: [{
         reasonCode: 'invalid_cast_appearance_day',
         detail: `characterId=${invalidArrival.characterId}, day=${invalidArrival.appearsOnDay}`,
+      }],
+    };
+  }
+  const invalidLoop = script.cast.find(({ appearsFromLoop }) =>
+    appearsFromLoop !== undefined && (!Number.isInteger(appearsFromLoop) || appearsFromLoop < 1),
+  );
+  if (invalidLoop) {
+    return {
+      status: 'invalid',
+      moduleId,
+      reasons: [{
+        reasonCode: 'invalid_cast_appearance_loop',
+        detail: `characterId=${invalidLoop.characterId}, loop=${invalidLoop.appearsFromLoop}`,
       }],
     };
   }
