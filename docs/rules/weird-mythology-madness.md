@@ -21,3 +21,8 @@
 依据 [Z-Man《Cosmic Evil》第 15 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=15)。每天日末，若祭品仍在场且同时拥有至少 2 枚密谋和 2 枚不安，剧作家可选择发动死亡效果，也可跳过。此处两类指示物分别计数，和祭品引发事件时将密谋计入不安的规则不同。发动时按正常死亡规则结算（包括祭品本身的不死），主人公死亡并立即结束本轮。手动和自动模式均保留这一选择；跳过和没有选项时，主角实时及重连视图相同。
 
 剧本校验会标记没有被指定为任何事件当事人的祭品。该标记沿用现有的自动结算资格校验，不会公开当事人或阻止手动载入。
+
+## 事件的 Ex 与主阴谋的败北条件
+
+- 事件发生本身不增加 Ex。按[规则书第 12、19 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=12)，疯狂杀人不自带 Ex，「发现」只增加 1 格；能力和友好拒绝按各自规则处理。其他模组的事件奖励不变。
+- 按[规则书第 13 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=13)，外神合唱曲只要求至少 5 名生存角色各有密谋；其他生存角色不必也有密谋。达贡的福音书比较神社密谋数量与 Ex，染血的仪式比较尸体数量与 Ex，两者在 Ex 为 0 时都直接判主人公本轮败北。

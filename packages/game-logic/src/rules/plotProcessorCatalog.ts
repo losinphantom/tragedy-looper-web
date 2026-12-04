@@ -1321,26 +1321,24 @@ const mzPlotStubs: RuleProcessor[] = [
 
 // ── WM 阴谋处理器（对齐 docs/模组/Weird_Mythology.md） ──────────────────────
 
-// 规则Y1: 外神合唱曲 — 5名+生存角色均有密谋→败北
+// 规则Y1: 外神合唱曲 — 至少5名生存角色各有密谋→败北
 const wmChorusOfTheOuterGodsLoss: RuleProcessor = {
   ruleId: 'wm_chorus_of_the_outer_gods_loop_end_loss',
   check(ctx: RuleContext): RuleCheckResult {
-    const aliveChars = Object.entries(ctx.G.v1.characters).filter(([_, c]) => c.alive);
-    if (aliveChars.length < 5) {
-      return { triggered: false, needsInput: false, message: `生存角色数=${aliveChars.length}<5` };
-    }
-    const allHaveIntrigue = aliveChars.every(([_, c]) => getCharVal(c, 'intrigue') >= 1);
+    const markedCount = Object.values(ctx.G.v1.characters)
+      .filter(c => c.alive && getCharVal(c, 'intrigue') >= 1).length;
+    const triggered = markedCount >= 5;
     return {
-      triggered: allHaveIntrigue,
+      triggered,
       needsInput: false,
-      message: allHaveIntrigue
-        ? `${aliveChars.length}名生存角色均有密谋，败北`
-        : '并非所有生存角色都有密谋',
+      message: triggered
+        ? `${markedCount}名生存角色有密谋，败北`
+        : `有密谋的生存角色数=${markedCount}<5`,
     };
   },
   execute(ctx: RuleContext): void {
     ctx.G.v1.loopLost = true;
-    ctx.G.fullLog.push('⛔ 外神合唱曲：5名+生存角色均有密谋，主人公败北');
+    ctx.G.fullLog.push('⛔ 外神合唱曲：至少5名生存角色有密谋，主人公败北');
   },
 };
 
@@ -1350,9 +1348,6 @@ const wmGospelOfDagonLoss: RuleProcessor = {
   check(ctx: RuleContext): RuleCheckResult {
     const ex = ctx.G.v1.ex;
     const exValue = ex?.gauge ?? 0;
-    if (exValue <= 0) {
-      return { triggered: false, needsInput: false, message: 'Ex=0，不触发' };
-    }
     const shrineIntrigue = getToken(ctx.G.v1.locations['shrine'], 'intrigue');
     const triggered = shrineIntrigue >= exValue;
     return {
@@ -1423,9 +1418,6 @@ const wmBloodyRitualYLoss: RuleProcessor = {
   check(ctx: RuleContext): RuleCheckResult {
     const ex = ctx.G.v1.ex;
     const exValue = ex?.gauge ?? 0;
-    if (exValue <= 0) {
-      return { triggered: false, needsInput: false, message: 'Ex=0，不触发' };
-    }
     const corpseCount = Object.values(ctx.G.v1.characters).filter(c => !c.alive).length;
     const triggered = corpseCount >= exValue;
     return {

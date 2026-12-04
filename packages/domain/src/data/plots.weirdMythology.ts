@@ -28,7 +28,7 @@ export const WM_PLOTS: Record<string, PlotRecord> = {
         timing: 'loop_end',
         mandatory: true,
         visibility: 'secret_cause',
-        summary: { 'zh-CN': '【失败条件：轮回结束时】5名或以上的生存角色身上均有1枚或以上[密谋]' },
+        summary: { 'zh-CN': '【失败条件：轮回结束时】至少5名生存角色各有1枚或以上[密谋]' },
       },
     ],
     source: { setId: 'weird_mythology' },
