@@ -5,6 +5,7 @@ import { getCharacterLabel } from '../../data/translationService';
 import { addToken, getToken } from '../../utils/tokenHelpers';
 import { recordRevealedRole } from '../../revealTracker';
 import { recordDeathSnapshots } from '../deathSnapshots';
+import { ensureExState } from '../incidentEx';
 import { applyCharacterTokenDelta } from '../ahrState';
 import { getEffectiveRoleId, hasEffectiveRole } from '../ahrEffectiveRoles';
 import { markWorldShiftThisDay } from '../ahrWorldShift';
@@ -148,6 +149,22 @@ export function triggerAhrEvangelistDeath(ctx: RuleContext, deadCharId: string):
   syncPendingInteractionsFromLegacyState(ctx.G, phase);
 }
 
+function applyWeirdMythologyDeath(ctx: RuleContext, charId: string, role: string | undefined): void {
+  const { G } = ctx;
+  if (G.scriptOpen?.tragedySetId !== 'weird_mythology') return;
+
+  if (role === 'deep_one') {
+    recordRevealedRole(G, charId, role);
+    const ex = ensureExState(G);
+    ex.gauge += 1;
+    ex.changedThisLoop = true;
+    G.publicLog.push(`🔮 ${cn(charId)} 的身份公开为深潜者，Ex +1`);
+    G.fullLog.push(`[身份能力] 深潜者 ${cn(charId)} 死亡，揭示身份，Ex +1`);
+  } else if (role === 'paranoiac' && G.v1.activePlots.includes('whisper_of_the_abyss')) {
+    triggerImmediateLoss(G, `深渊之都的私语：偏执狂 ${cn(charId)} 死亡（具有关键人物能力）`);
+  }
+}
+
 export function killCharacter(
   ctx: RuleContext,
   charId: string,
@@ -185,6 +202,8 @@ export function killCharacter(
   if (role === 'key_person') {
     triggerImmediateLoss(ctx.G, `关键人物 ${cn(charId)} 死亡`);
   }
+
+  applyWeirdMythologyDeath(ctx, charId, role);
 
   if (role === 'influencer') {
     const startLocs = CHARACTERS[charId as keyof typeof CHARACTERS]?.startingLocations;

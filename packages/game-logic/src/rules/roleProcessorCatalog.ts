@@ -1705,28 +1705,11 @@ const wmRoleProcessors: RuleProcessor[] = [
     },
   },
 
-  // 【强制：该角色死亡时】公开身份，Ex+1
+  // 在 killCharacter 中按实际死亡即时结算，不对已有尸体重复执行。
   {
     ruleId: 'wm_deep_one_death_reveal_ex',
-    check(ctx) {
-      const charId = ctx.characterId;
-      if (!charId) return ok(false);
-      const c = ctx.G.v1.characters[charId];
-      if (!c || c.alive) return ok(false);
-      return ok(true, `深潜者(${cn(charId)})已死亡→公开身份+Ex+1`);
-    },
-    execute(ctx) {
-      const charId = ctx.characterId!;
-      const roleId = ctx.G.v1.hiddenRoles?.[charId] || 'deep_one';
-      recordRevealedRole(ctx.G, charId, roleId);
-      const ex = ctx.G.v1.ex;
-      if (ex?.enabled) {
-        ex.gauge = Math.max(0, ex.gauge + 1);
-        ex.changedThisLoop = true;
-      }
-      ctx.G.publicLog.push(`🔮 ${cn(charId)} 的身份被公开 — Ex+1`);
-      ctx.G.fullLog.push(`[身份能力] 深潜者 ${cn(charId)} 死亡，揭示身份，Ex+1`);
-    },
+    check() { return ok(false, '深潜者实际死亡时由 killCharacter 结算'); },
+    execute() {},
   },
 
   // ── 巫师 (Spellcaster) ────────────────────────────────────────────────────

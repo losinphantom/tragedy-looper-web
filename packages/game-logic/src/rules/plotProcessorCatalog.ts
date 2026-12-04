@@ -7,7 +7,7 @@
  */
 
 import type { RuleProcessor, RuleContext, RuleCheckResult } from '../ruleEngine';
-import { triggerImmediateLoss, triggerProtagonistDeath } from '../lossConditions';
+import { triggerProtagonistDeath } from '../lossConditions';
 import { addToken, getToken } from '../utils/tokenHelpers';
 import { getCharVal } from '../utils/effectiveValues';
 import { ensureExState } from './incidentEx';
@@ -1457,30 +1457,11 @@ const wmSpreadingRumorsIntrigue: RuleProcessor = {
   },
 };
 
-// 规则X5: 深渊之都的私语 — 偏执狂获得关键人物能力
+// 规则X5: 深渊之都的私语 — 借用的败北条件在 killCharacter 中即时判定。
 const wmWhisperOfTheAbyssParanoiacAsKeyPerson: RuleProcessor = {
   ruleId: 'wm_whisper_of_the_abyss_paranoiac_as_key_person',
-  check(ctx: RuleContext): RuleCheckResult {
-    // 找 paranoiac
-    for (const [charId, _] of Object.entries(ctx.G.v1.characters)) {
-      const role = getEffectiveRoleId(ctx.G, charId);
-      if (role !== 'paranoiac') continue;
-      const c = ctx.G.v1.characters[charId];
-      if (!c.alive) {
-        return {
-          triggered: true,
-          needsInput: false,
-          message: `偏执狂(${charId})已死亡，获得关键人物能力→败北`,
-        };
-      }
-      return { triggered: false, needsInput: false, message: '偏执狂存活' };
-    }
-    return { triggered: false, needsInput: false, message: '无偏执狂' };
-  },
-  execute(ctx: RuleContext): void {
-    // 偏执狂死亡 = 关键人物死亡 → 败北
-    triggerImmediateLoss(ctx.G, '深渊之都的私语：偏执狂死亡（具有关键人物能力）');
-  },
+  check() { return { triggered: false, needsInput: false, message: '偏执狂实际死亡时由 killCharacter 结算' }; },
+  execute() {},
 };
 
 // 规则X7: 疯狂的真相 — Ex≥2时Y条件变更（空壳，需要剧本预设数据）
