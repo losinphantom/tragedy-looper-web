@@ -27,3 +27,30 @@ it('shows the post-reveal Ex choice only to the Leader', () => {
     expect(observer).not.toContain('<button');
   }
 });
+
+it('renders Informer answer buttons for the Mastermind, not the protagonists', () => {
+  const noop = () => {};
+  const render = (isMastermind: boolean) => renderToStaticMarkup(
+    <GoodwillInteractionPanel
+      panel={{
+        visible: true, actorSeat: '0', phase: 'mastermind_resolving',
+        eligibleAbilities: [],
+        currentDeclaration: {
+          characterId: 'informer', abilityId: 'informant_gw5', selectedTargets: { rule: 'spreading_rumors' },
+        },
+        informerAnswers: [{ id: 'whisper_of_the_abyss', label: '深渊之都的私语' }],
+      }}
+      isLeader={!isMastermind}
+      isMastermind={isMastermind}
+      gwTargets={{}}
+      setGwTargets={noop}
+      interactionMoves={{
+        declareAbility: noop, resolveAbility: noop, chooseSpellcasterEx: noop,
+        confirmLoopResult: noop, resolveIncident: noop, chooseButterflyToken: noop,
+      }}
+    />,
+  );
+  expect(render(true)).toContain('公开深渊之都的私语');
+  expect(render(true)).not.toContain('>允许</button>');
+  expect(render(false)).not.toContain('深渊之都的私语');
+});

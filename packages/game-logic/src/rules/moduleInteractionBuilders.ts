@@ -2,6 +2,7 @@ import { CHARACTERS } from '@tragedy/domain';
 
 import type { TargetSlot, TragedyGameState } from '../game';
 import type { ModuleAbilityTargetSlotContext } from './moduleInteraction';
+import { getInformerSubplotCatalog } from './informerGoodwill';
 import { getEffectiveRoleId } from './ahrEffectiveRoles';
 import { getMovementDestination } from '../data/boardGraph';
 import { getCard, getCardLabel } from '../data/cardService';
@@ -737,12 +738,11 @@ export function buildGenericGoodwillTargetSlots(
       return targetSlots;
     }
     case 'informant_gw5': {
-      const eligibleChoices = (G.v1.activePlots || []).map((plotId) => ({ id: plotId, label: plotId }));
-      return eligibleChoices.length === 0 ? [] : [{
+      return [{
         slotId: 'rule',
         label: '选择声明规则',
         kind: 'choice',
-        eligibleChoices,
+        eligibleChoices: getInformerSubplotCatalog(G),
       }];
     }
     case 'journalist_gw2_paranoia': {

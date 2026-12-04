@@ -171,13 +171,23 @@ export const GoodwillInteractionPanel: React.FC<GoodwillInteractionPanelProps> =
               </div>
             )}
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => interactionMoves.resolveAbility(true)}
-              className="flex-1 rounded-lg border border-emerald-600/50 bg-emerald-800 py-2 text-[11px] font-black text-white transition-all hover:bg-emerald-700"
-            >
-              允许
-            </button>
+          <div className="flex flex-wrap gap-2">
+            {panel.informerAnswers?.length ? panel.informerAnswers.map(answer => (
+              <button
+                key={answer.id}
+                onClick={() => interactionMoves.resolveAbility(true, answer.id)}
+                className="flex-1 rounded-lg border border-emerald-600/50 bg-emerald-800 py-2 text-[11px] font-black text-white transition-all hover:bg-emerald-700"
+              >
+                公开{answer.label}
+              </button>
+            )) : (
+              <button
+                onClick={() => interactionMoves.resolveAbility(true)}
+                className="flex-1 rounded-lg border border-emerald-600/50 bg-emerald-800 py-2 text-[11px] font-black text-white transition-all hover:bg-emerald-700"
+              >
+                允许
+              </button>
+            )}
             <button
               onClick={() => interactionMoves.resolveAbility(false)}
               className="flex-1 rounded-lg border border-blood-600/50 bg-blood-800 py-2 text-[11px] font-black text-white transition-all hover:bg-blood-700"

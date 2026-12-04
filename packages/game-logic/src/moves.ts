@@ -1,3 +1,4 @@
+import { getInformerAnswerChoices, getInformerSubplotCatalog } from './rules/informerGoodwill';
 import { buildClassRepGoodwillTargetSlots, buildTransferStudentGoodwillTargetSlots, canUseShrineMaidenThreeGoodwill } from './rules/moduleInteractionBuilders';
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
@@ -2680,6 +2681,11 @@ const declareAbility: Move<TragedyGameState> = (
   const targetSlots = abilityId === 'transfer_student_gw2'
     ? buildTransferStudentGoodwillTargetSlots(G, characterId)
     : ability.targetSlots || [];
+  if (abilityId === 'informant_gw5'
+    && (Object.keys(selectedTargets ?? {}).length !== 1
+      || !getInformerSubplotCatalog(G).some(plot => plot.id === selectedTargets?.rule))) {
+    return INVALID_MOVE;
+  }
   const relevantTargetSlots = getRelevantGoodwillTargetSlots(targetSlots, selectedTargets);
   if (!validateSelectedTargetSlots(relevantTargetSlots, selectedTargets)) return INVALID_MOVE;
 
@@ -2727,6 +2733,7 @@ const declareAbility: Move<TragedyGameState> = (
 const resolveAbility: Move<TragedyGameState> = (
   { G, ctx, playerID },
   allowed: boolean,
+  informerAnswerId?: string,
 ) => {
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'goodwill_window' || typeof allowed !== 'boolean') return INVALID_MOVE;
@@ -2761,6 +2768,22 @@ const resolveAbility: Move<TragedyGameState> = (
     && !validateSelectedTargetSlots(declaredTargetSlots, goodwillInteraction.currentDeclaration.selectedTargets)) {
     return INVALID_MOVE;
   }
+  const declaredTargets = goodwillInteraction.currentDeclaration.selectedTargets;
+  let informerAnswer: string | undefined;
+  if (abilityId === 'informant_gw5' && allowed) {
+    if (!getInformerSubplotCatalog(G).some(plot => plot.id === declaredTargets?.rule)) return INVALID_MOVE;
+    const choices = getInformerAnswerChoices(G, declaredTargets?.rule);
+    if (choices.length > 0) {
+      informerAnswer = choices.find(plot => plot.id === informerAnswerId)?.label;
+      if (!informerAnswer) return INVALID_MOVE;
+    } else {
+      if (informerAnswerId !== undefined) return INVALID_MOVE;
+      // A script with only the declared subplot has no different title to give.
+      informerAnswer = '没有其他支线';
+    }
+  } else if (informerAnswerId !== undefined) {
+    return INVALID_MOVE;
+  }
   const publicFocusTarget = getPublicGoodwillFocusTarget(
     G,
     declaredTargetSlots,
@@ -2776,7 +2799,8 @@ const resolveAbility: Move<TragedyGameState> = (
   let spellcasterChoice = false;
   if (allowed) {
     const goodwillSnapshot = snapshotGameState(G);
-    const result = executeGoodwillAbility(G, characterId, abilityId, goodwillInteraction.currentDeclaration.selectedTargets);
+    const result = executeGoodwillAbility(G, characterId, abilityId,
+      informerAnswerId === undefined ? declaredTargets : { ...declaredTargets, answer: informerAnswerId });
     spellcasterChoice = result.followUp === 'spellcaster_ex';
     const publicFact = appendProjectedTimelineFact(G, {
       type: 'ability_resolved',
@@ -2800,7 +2824,10 @@ const resolveAbility: Move<TragedyGameState> = (
         summary: `${getLocalizedTerm(characterId)} 的友好能力已生效`,
         changes: [],
         metadata: buildTimelineCompatibilityMetadata({
-          publicLog: [`✅ ${getLocalizedTerm(characterId)} 的友好能力生效`],
+          publicLog: [
+            `✅ ${getLocalizedTerm(characterId)} 的友好能力生效`,
+            ...(informerAnswer ? [`📋 情报商：${informerAnswer}`] : []),
+          ],
           eventLogs: [{
             type: 'ability_trigger',
             payload: toTimelineJsonValue({
@@ -2810,7 +2837,7 @@ const resolveAbility: Move<TragedyGameState> = (
               resultType: 'goodwill',
               outcome: 'allowed',
               description: `${getLocalizedTerm(characterId)} 的友好能力已生效。`,
-              detail: publicSelectionDetail,
+              detail: [publicSelectionDetail, informerAnswer].filter(Boolean).join(' · ') || undefined,
               targetId: publicFocusTarget.targetId,
               targetType: publicFocusTarget.targetType,
             }),

@@ -3,6 +3,8 @@ import { Local } from 'boardgame.io/multiplayer';
 import type { ScriptDef } from '@tragedy/domain';
 import { convertRawScript } from '../../../domain/src/modules/scriptConverter';
 import { expect, it } from 'vitest';
+import { getPlotsByKind } from '@tragedy/domain';
+import { getInformerAnswerChoices } from '../rules/informerGoodwill';
 import { TragedyLooper } from '../game';
 import { configureExForSet } from '../rules/incidentEx';
 import { buildActiveRules, getScriptValidationIssues, loadScript } from '../scriptLoader';
@@ -123,31 +125,34 @@ function openMatch(ex: number, automatic: boolean, incidentId = 'discovery', mis
     if (option) leader.moves.chooseSpellOfSympathy(option.id, null);
   };
 
+  const enterGoodwill = () => {
+    director.moves.modifyToken('girl_student', 'paranoia', 4);
+    if (incidentId === 'collective_suicide') {
+      director.moves.moveCharacter('girl_student', 'hospital');
+      director.moves.modifyToken('girl_student', 'intrigue', 1);
+    }
+    director.moves.advancePhase();
+    expect(state().ctx.phase).toBe('mastermind_plan');
+    director.moves.playCard('mastermind_unease_plus_1', 'character', 'boy_student');
+    director.moves.playCard('mastermind_intrigue_plus_1', 'location', 'city');
+    director.moves.playCard('mastermind_intrigue_plus_2', 'location', 'school');
+    director.moves.advancePhase();
+    expect(state().ctx.phase).toBe('protagonist_plan');
+    leader.moves.playCard('protagonist_goodwill_plus_1', 'character', 'doctor', '1');
+    leader.moves.playCard('protagonist_unease_plus_1', 'location', 'city', '2');
+    leader.moves.playCard('protagonist_unease_plus_1', 'location', 'school', '3');
+    leader.moves.advancePhase();
+    expect(state().ctx.phase).toBe('resolve_cards');
+    director.moves.advancePhase();
+    expect(state().ctx.phase).toBe('mastermind_abilities');
+    if (privateG().v1.pendingAbilities.length) director.moves.finishAbilities();
+    director.moves.advancePhase();
+    expect(state().ctx.phase).toBe('goodwill_window');
+  };
   return {
-    director, leader, reconnect, state, privateG, beginLoop,
+    director, leader, reconnect, state, privateG, beginLoop, enterGoodwill,
     settle: () => {
-      director.moves.modifyToken('girl_student', 'paranoia', 4);
-      if (incidentId === 'collective_suicide') {
-        director.moves.moveCharacter('girl_student', 'hospital');
-        director.moves.modifyToken('girl_student', 'intrigue', 1);
-      }
-      director.moves.advancePhase();
-      expect(state().ctx.phase).toBe('mastermind_plan');
-      director.moves.playCard('mastermind_unease_plus_1', 'character', 'boy_student');
-      director.moves.playCard('mastermind_intrigue_plus_1', 'location', 'city');
-      director.moves.playCard('mastermind_intrigue_plus_2', 'location', 'school');
-      director.moves.advancePhase();
-      expect(state().ctx.phase).toBe('protagonist_plan');
-      leader.moves.playCard('protagonist_goodwill_plus_1', 'character', 'doctor', '1');
-      leader.moves.playCard('protagonist_unease_plus_1', 'location', 'city', '2');
-      leader.moves.playCard('protagonist_unease_plus_1', 'location', 'school', '3');
-      leader.moves.advancePhase();
-      expect(state().ctx.phase).toBe('resolve_cards');
-      director.moves.advancePhase();
-      expect(state().ctx.phase).toBe('mastermind_abilities');
-      if (privateG().v1.pendingAbilities.length) director.moves.finishAbilities();
-      director.moves.advancePhase();
-      expect(state().ctx.phase).toBe('goodwill_window');
+      enterGoodwill();
       if (state().G.v1.goodwillInteraction.phase === 'leader_choosing') leader.moves.skipAllAbilities();
       leader.moves.advancePhase();
       expect(state().ctx.phase).toBe('incidents');
@@ -235,5 +240,128 @@ it('does not invent an alternate or falsely announce a swap for an old unresolve
     expect(room.privateG().fullLog.join('\n')).not.toMatch(/疯狂的真相/);
   } finally {
     room.stop();
+  }
+});
+
+const knownSubplot = 'truth_of_madness';
+const otherSubplot = 'whisper_of_the_abyss';
+const inactiveSubplot = 'spreading_rumors';
+
+it.each([
+  [1, false, inactiveSubplot, knownSubplot],
+  [2, true, inactiveSubplot, knownSubplot],
+  [2, false, inactiveSubplot, otherSubplot],
+  [2, true, knownSubplot, otherSubplot],
+] as const)('lets the Informer name a public subplot at Ex %s (auto %s, question %s, answer %s)',
+  (ex, auto, rule, answer) => {
+    const room = openMatch(ex, auto, ex === 2 ? 'collective_suicide' : 'discovery');
+    const { director, leader, reconnect, state, privateG } = room;
+    try {
+      room.beginLoop();
+      if (ex === 2) {
+        room.settle();
+        director.moves.advancePhase();
+        expect(state().ctx.phase).toBe('loop_end_check');
+        director.moves.confirmLoopResult(undefined, 'next_loop');
+        director.moves.advancePhase();
+        room.beginLoop();
+      }
+      expectPlot(room, ex === 1 ? original : alternate);
+      director.moves.setHiddenRole('informer', null);
+      director.moves.modifyToken('informer', 'goodwill', 5);
+      room.enterGoodwill();
+
+      const ask = state().G.v1.goodwillInteraction.eligibleAbilities.find(a => a.abilityId === 'informant_gw5');
+      expect(ask?.targetSlots?.[0]?.eligibleChoices?.map(c => c.id).sort()).toEqual(
+        getPlotsByKind('weird_mythology', 'subplot').map(plot => plot.id).sort(),
+      );
+      leader.moves.declareAbility('informer', 'informant_gw5', { rule: original });
+      leader.moves.declareAbility('informer', 'informant_gw5', { rule, answer: otherSubplot });
+      expect(state().G.v1.goodwillInteraction.phase).toBe('leader_choosing');
+
+      leader.moves.declareAbility('informer', 'informant_gw5', { rule });
+      expect(state().G.v1.goodwillInteraction.currentDeclaration?.selectedTargets).toEqual({ rule });
+      const before = publicState(leader);
+      expect(JSON.stringify(before)).not.toMatch(/alternateMainPlotId|king_in_yellow|bloody_ritual_y/);
+      expect(getInformerAnswerChoices(before.G, rule)).toEqual([]);
+      expect(getInformerAnswerChoices(privateG(), rule).map(c => c.id).sort()).toEqual(
+        [knownSubplot, otherSubplot].filter(id => id !== rule).sort(),
+      );
+      if (ex === 2) expect(before.G.publicLog).toContain('📜 先祖记忆（Ex≥2）：规则X1 = truth_of_madness');
+      leader.stop();
+      reconnect.start();
+      expect(publicState(reconnect)).toEqual(before);
+      reconnect.stop();
+      leader.start();
+
+      leader.moves.resolveAbility(true, answer);
+      director.moves.resolveAbility(true);
+      director.moves.resolveAbility(false);
+      director.moves.resolveAbility(true, original);
+      director.moves.resolveAbility(true, alternate);
+      director.moves.resolveAbility(true, rule);
+      expect(publicState(leader)).toEqual(before);
+      expect(privateG().v1.loopState.abilityUsage.informer_informant_gw5).toBeUndefined();
+
+      director.moves.resolveAbility(true, answer);
+      expect(state().G.v1.loopState.revealedRules.filter(r => r === answer)).toEqual([answer]);
+      if (answer === knownSubplot) expect(state().G.v1.loopState.revealedRules).not.toContain(otherSubplot);
+      expect(privateG().v1.loopState.abilityUsage.informer_informant_gw5.usedThisLoop).toBe(true);
+      const settled = publicState(leader);
+      expect(JSON.stringify(settled)).not.toMatch(/alternateMainPlotId|king_in_yellow|bloody_ritual_y/);
+      expect(settled.G.publicLog).toContain(
+        answer === knownSubplot ? '📋 情报商：疯狂的真相' : '📋 情报商：深渊之都的私语',
+      );
+      leader.moves.declareAbility('informer', 'informant_gw5', { rule: inactiveSubplot });
+      expect(publicState(leader)).toEqual(settled);
+      leader.stop();
+      reconnect.start();
+      expect(publicState(reconnect)).toEqual(settled);
+    } finally {
+      room.stop();
+    }
+  });
+
+it('keeps ordinary mandatory refusal and Ex when the Informer is a Paranoiac', () => {
+  const room = openMatch(1, false);
+  try {
+    room.beginLoop();
+    room.director.moves.modifyToken('informer', 'goodwill', 5);
+    room.enterGoodwill();
+    room.leader.moves.declareAbility('informer', 'informant_gw5', { rule: inactiveSubplot });
+    room.director.moves.resolveAbility(true, otherSubplot);
+    expect(room.state().G.v1.goodwillInteraction.phase).toBe('mastermind_resolving');
+    room.director.moves.resolveAbility(false);
+    expect(room.state().G.v1.loopState.revealedRules).toEqual([]);
+    expect(room.state().G.v1.ex.gauge).toBe(2);
+    expect(room.state().G.publicLog.join(' ')).not.toMatch(/疯狂的真相|深渊之都的私语|黄衣之王|染血的仪式/);
+  } finally {
+    room.stop();
+  }
+});
+
+it('projects the same Informer exchange under either private main plot', () => {
+  const swapped = openMatch(2, false);
+  const unchanged = openMatch(2, false, 'discovery', true);
+  try {
+    for (const room of [swapped, unchanged]) {
+      room.beginLoop();
+      room.director.moves.setHiddenRole('informer', null);
+      room.director.moves.modifyToken('informer', 'goodwill', 5);
+      room.enterGoodwill();
+      room.leader.moves.declareAbility('informer', 'informant_gw5', { rule: inactiveSubplot });
+    }
+    expectPlot(swapped, alternate);
+    expectPlot(unchanged, original);
+    expect(publicState(swapped.leader)).toEqual(publicState(unchanged.leader));
+    for (const room of [swapped, unchanged]) {
+      room.director.moves.resolveAbility(true, otherSubplot);
+      room.leader.stop();
+      room.reconnect.start();
+    }
+    expect(publicState(swapped.reconnect)).toEqual(publicState(unchanged.reconnect));
+  } finally {
+    swapped.stop();
+    unchanged.stop();
   }
 });

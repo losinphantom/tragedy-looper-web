@@ -202,3 +202,5 @@ export { getActionDeckIdsForSeat, getMaxCardsForSeat, getProtagonistSeats, usesS
 export { canSkipToFinalGuess } from './finalGuessPolicy';
 
 export { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
+
+export { getInformerAnswerChoices } from './rules/informerGoodwill';
