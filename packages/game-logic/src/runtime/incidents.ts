@@ -133,7 +133,8 @@ export function getIncidentTriggerValue(
 
   // 十周年: 希望之光按友好度触发（而非不安度）
   if (incidentId === 'light_of_hope') {
-    return getEffectiveGoodwill(G.v1.characters[culpritId]);
+    // Rei Observer's Handbook Q15: A.I. needs four actual Goodwill counters.
+    return culpritId === 'ai' ? getToken(culprit, 'goodwill') : getEffectiveGoodwill(culprit);
   }
 
   let triggerValue = getIncidentTriggerEmotionValue(G, culprit);

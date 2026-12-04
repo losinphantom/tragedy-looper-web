@@ -85,9 +85,11 @@ export function setTimeSpiralDiscussionInteraction(G: TragedyGameState): void {
   }], undefined, 'setTimeSpiralDiscussionInteraction');
 }
 
-export function getSpellOfSympathyTargetIds(G: TragedyGameState): string[] {
+export function getLivingBoardCharacterIds(G: TragedyGameState): string[] {
   return Object.entries(G.v1.characters)
-    .filter(([, character]) => character.alive && Object.prototype.hasOwnProperty.call(G.v1.locations, character.locationId))
+    .filter(([id, character]) => character.alive
+      && Object.prototype.hasOwnProperty.call(G.v1.locations, character.locationId)
+      && !G.v1.loopState.abilityUsage[`__removed_from_board_${id}`]?.usedThisLoop)
     .map(([id]) => id);
 }
 
@@ -245,7 +247,7 @@ function buildInteractionVisibility(
   interaction: RuntimeInteraction,
 ) {
   // The public phase already announces the result; the ruling snapshot contains its private cause.
-  if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy') {
+  if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice') {
     return createPublicTimelineVisibility();
   }
 

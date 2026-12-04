@@ -1958,10 +1958,7 @@ const llIncidentProcessors: RuleProcessor[] = [
     execute(ctx) {
       if (shouldSkipIncidentByImmunity(ctx) || shouldSkipIncidentByRemoval(ctx)) return;
       const target = ctx.selectedTargets?.target;
-      if (!target || !ctx.G.v1.characters[target]) {
-        ctx.G.publicLog.push('📋 希望之光事件发生但未选择目标');
-        return;
-      }
+      if (!target || !isAliveOnBoard(ctx, target)) return;
       addToken(ctx.G.v1.characters[target], 'hope', 1);
       ctx.G.publicLog.push(`✨ 希望之光：${cn(target)} 获得 1 希望`);
       ctx.G.fullLog.push(`[事件] 希望之光：${cn(target)} +1 希望`);

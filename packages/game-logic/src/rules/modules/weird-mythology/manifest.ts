@@ -12,7 +12,7 @@ import type {
   ModuleLoopResultEffects,
 } from '../../moduleLifecycle';
 import { triggerProtagonistDeath } from '../../../lossConditions';
-import { getSpellOfSympathyTargetIds, replacePendingInteractions } from '../../../runtime/interactions';
+import { getLivingBoardCharacterIds, replacePendingInteractions } from '../../../runtime/interactions';
 import { ensureExState } from '../../incidentEx';
 import { weirdMythologyRoleGoodwillAfterResolveHooks } from '../../roles/weirdMythologyGoodwillHooks';
 import { weirdMythologyIncidentProcessors } from './incidents';
@@ -30,7 +30,7 @@ const lifecycleHooks: ModuleLifecycleHooks = {
       const ex = ensureExState(G);
       if (!ex.enabled || ex.gauge < 1) return;
 
-      if (getSpellOfSympathyTargetIds(G).length === 0) return;
+      if (getLivingBoardCharacterIds(G).length === 0) return;
 
       const otherInteractions = G.v1.pendingInteractions.filter(item => item.kind !== 'time_spiral_discussion');
       replacePendingInteractions(G, [{

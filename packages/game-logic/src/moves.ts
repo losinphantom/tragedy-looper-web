@@ -62,7 +62,7 @@ import {
   clearPendingInteractions,
   enqueueButterflyChoiceInteraction,
   getPendingGoodwillInteraction,
-  getSpellOfSympathyTargetIds,
+  getLivingBoardCharacterIds,
   getPendingIncidentResolutionInteractionBySource,
   getPendingButterflyChoiceInteraction,
   getPendingLoopResultResolutionInteraction,
@@ -1377,9 +1377,11 @@ const setLeader: Move<TragedyGameState> = (
   const previousLeaderSeat = G.leaderSeat;
   G.v1.leader = leaderSeat;
   G.leaderSeat = leaderSeat;
-  if (G.v1.pendingInteractions.some(interaction => interaction.kind === 'spell_of_sympathy')) {
+  const isLeaderChoice = (interaction: TragedyGameState['v1']['pendingInteractions'][number]) =>
+    interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice';
+  if (G.v1.pendingInteractions.some(isLeaderChoice)) {
     replacePendingInteractions(G, G.v1.pendingInteractions.map(interaction =>
-      interaction.kind === 'spell_of_sympathy' ? { ...interaction, actorSeat: leaderSeat } : interaction,
+      isLeaderChoice(interaction) ? { ...interaction, actorSeat: leaderSeat } : interaction,
     ), G.v1.activeInteractionId);
   }
   appendMoveManualFact({
@@ -2981,7 +2983,7 @@ const chooseSpellOfSympathy: Move<TragedyGameState> = (
   const pending = G.v1.pendingInteractions.find(interaction =>
     interaction.kind === 'spell_of_sympathy' && interaction.id === interactionId);
   if (!pending || pending.actorSeat !== playerID) return INVALID_MOVE;
-  if (targetId !== null && !getSpellOfSympathyTargetIds(G).includes(targetId)) return INVALID_MOVE;
+  if (targetId !== null && !getLivingBoardCharacterIds(G).includes(targetId)) return INVALID_MOVE;
 
   const previousValue = targetId === null ? 0 : G.v1.characters[targetId].tokens.goodwill;
   const nextValue = targetId === null ? 0 : addToken(G.v1.characters[targetId], 'goodwill', 2);
@@ -3097,7 +3099,8 @@ const resolveIncident: Move<TragedyGameState> = (
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
   if (typeof triggered !== 'boolean') return INVALID_MOVE;
-  if (hasPendingButterflyChoiceInteraction(G)) return INVALID_MOVE;
+  if (hasPendingButterflyChoiceInteraction(G)
+      || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice')) return INVALID_MOVE;
 
   const runtimeIncident = getPendingIncidentResolutionInteractionBySource(G, pendingIncidentId);
   const shadowIncident = (G.v1.pendingIncidents || []).find(inc => inc.id === pendingIncidentId);
@@ -3113,7 +3116,7 @@ const resolveIncident: Move<TragedyGameState> = (
   if (!incident) return INVALID_MOVE;
   const result = settleIncident(G, incident, triggered, selectedTargets);
   if (result === INVALID_MOVE) return INVALID_MOVE;
-  if (result === 'awaiting_butterfly_choice') return;
+  if (result === 'awaiting_incident_choice') return;
 
   // 检查败北
   if (G.v1.loopLost || G.v1.protagonistKilled) {
@@ -3142,7 +3145,7 @@ function settleIncident(
   incident: IncidentOccurrence,
   declaredTrigger: boolean | undefined,
   selectedTargets?: Record<string, string>,
-): typeof INVALID_MOVE | 'awaiting_butterfly_choice' | void {
+): typeof INVALID_MOVE | 'awaiting_incident_choice' | void {
   const flowId = `incident:${incident.id}`;
   const automatic = declaredTrigger === undefined;
   const source = {
@@ -3157,6 +3160,8 @@ function settleIncident(
   const triggered = triggerStatus.shouldTrigger;
 
   const usedSelections = selectedTargets || {};
+  const waitsForLeader = triggered && incident.incidentId === 'light_of_hope';
+  if (waitsForLeader && Object.keys(usedSelections).length > 0) return INVALID_MOVE;
   const requiredSlotIds = getModuleIncidentRequiredSlotIds(G, incident.incidentId, {
     culpritId: incident.culpritId,
     selectedTargets: usedSelections,
@@ -3322,60 +3327,10 @@ function settleIncident(
         ...choice,
         allowedTokens: [...choice.allowedTokens],
       });
-      return 'awaiting_butterfly_choice';
+      return 'awaiting_incident_choice';
     }
 
-    const hasActiveIncidentResolveRules = (G.v1.activeRuleDefinitions || []).some(
-      rule => rule.timing === 'incident_resolve'
-        && (!rule.incidentId || rule.incidentId === incident.incidentId),
-    );
-
-    if (hasActiveIncidentResolveRules) {
-      // 通过 ruleEngine 执行，确保 incident/plot 联动与 autoResolve 保持一致
-      const resolution = resolveTimingWindow(
-        G,
-        'incident_resolve',
-        { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId },
-        usedSelections,
-      );
-      if (resolution.executed.length === 0) {
-        appendMoveResolutionFact({
-          G,
-          sourceId: source.id,
-          flowId,
-          phase: source.phase,
-          phaseStep: 'resolve-incident-no-effects',
-          outcome: 'incident_triggered_no_effects',
-          summary: `${incident.incidentId}: 触发但无执行效果`,
-          visibility: createMastermindTimelineVisibility(),
-          compatibility: {
-            fullLog: [`🔧 [incident] ${incident.incidentId}: 触发但无执行效果`],
-          },
-        });
-      }
-    } else {
-      // 兼容旧测试/旧路径：未注册 active incident_resolve 规则时退回单处理器执行
-      const ruleCtx = {
-        G,
-        timing: 'incident_resolve',
-        incident: { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId },
-        selectedTargets: usedSelections,
-      };
-      proc!.execute(ruleCtx);
-      appendMoveResolutionFact({
-        G,
-        sourceId: source.id,
-        flowId,
-        phase: source.phase,
-        phaseStep: 'resolve-incident-triggered-secret',
-        outcome: 'incident_triggered',
-        summary: `${incident.incidentId}: 触发`,
-        visibility: createMastermindTimelineVisibility(),
-        compatibility: {
-          fullLog: [`🔧 [incident] ${incident.incidentId}: 触发`],
-        },
-      });
-    }
+    if (!waitsForLeader) executeIncidentEffects(G, incident, usedSelections, proc!, source.id);
     appendProjectedTimelineFact(G, {
       type: 'incident_resolved',
       flowId,
@@ -3400,13 +3355,23 @@ function settleIncident(
       },
     });
 
-    // Finish the occurrence, including mandatory aftermath, before leaving on a loss.
-    resolveTimingWindow(G, 'post_incident_resolve', incident, usedSelections);
-
-    // 模组事件后钩子（如 WM 廷达罗斯之嗅消费）
-    runModuleLifecycle(G, 'post_incident_resolve', {
-      payload: { incidentId: incident.incidentId, culpritId: incident.culpritId },
-    });
+    if (waitsForLeader) {
+      const choice: TragedyGameState['v1']['pendingInteractions'][number] = {
+        id: `light-of-hope:${G.loopIndex}:${incident.id}`,
+        kind: 'light_of_hope_choice',
+        phase: 'incidents',
+        actorSeat: G.v1.leader,
+        blocking: true,
+        sourceId: incident.id,
+        targetIds: getLivingBoardCharacterIds(G),
+        description: '希望之光',
+      };
+      replacePendingInteractions(G, [choice, ...G.v1.pendingInteractions.filter(interaction =>
+        interaction.kind !== 'incident_resolution' || interaction.sourceId !== incident.id,
+      )]);
+      return 'awaiting_incident_choice';
+    }
+    finishIncidentAftermath(G, incident, usedSelections);
   } else {
     const publicFact = appendProjectedTimelineFact(G, {
       type: 'incident_resolved',
@@ -3464,6 +3429,129 @@ function settleIncident(
   removePendingInteractionBySource(G, 'incident_resolution', incident.id);
 }
 
+function executeIncidentEffects(
+  G: TragedyGameState,
+  incident: Pick<IncidentOccurrence, 'id' | 'day' | 'incidentId' | 'culpritId'>,
+  usedSelections: Record<string, string>,
+  proc: NonNullable<ReturnType<typeof getProcessor>>,
+  sourceId: string,
+): void {
+  const flowId = `incident:${incident.id}`;
+  const hasActiveIncidentResolveRules = (G.v1.activeRuleDefinitions || []).some(
+    rule => rule.timing === 'incident_resolve'
+      && (!rule.incidentId || rule.incidentId === incident.incidentId),
+  );
+
+  if (hasActiveIncidentResolveRules) {
+    // 通过 ruleEngine 执行，确保 incident/plot 联动与 autoResolve 保持一致
+    const resolution = resolveTimingWindow(
+      G,
+      'incident_resolve',
+      { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId },
+      usedSelections,
+    );
+    if (resolution.executed.length === 0) {
+      appendMoveResolutionFact({
+        G,
+        sourceId,
+        flowId,
+        phase: 'incidents',
+        phaseStep: 'resolve-incident-no-effects',
+        outcome: 'incident_triggered_no_effects',
+        summary: `${incident.incidentId}: 触发但无执行效果`,
+        visibility: createMastermindTimelineVisibility(),
+        compatibility: {
+          fullLog: [`🔧 [incident] ${incident.incidentId}: 触发但无执行效果`],
+        },
+      });
+    }
+  } else {
+    // 兼容旧测试/旧路径：未注册 active incident_resolve 规则时退回单处理器执行
+    const ruleCtx = {
+      G,
+      timing: 'incident_resolve',
+      incident: { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId },
+      selectedTargets: usedSelections,
+    };
+    proc.execute(ruleCtx);
+    appendMoveResolutionFact({
+      G,
+      sourceId,
+      flowId,
+      phase: 'incidents',
+      phaseStep: 'resolve-incident-triggered-secret',
+      outcome: 'incident_triggered',
+      summary: `${incident.incidentId}: 触发`,
+      visibility: createMastermindTimelineVisibility(),
+      compatibility: {
+        fullLog: [`🔧 [incident] ${incident.incidentId}: 触发`],
+      },
+    });
+  }
+}
+
+function finishIncidentAftermath(
+  G: TragedyGameState,
+  incident: Pick<IncidentOccurrence, 'day' | 'incidentId' | 'culpritId'>,
+  selections: Record<string, string>,
+): void {
+  // Finish the occurrence, including mandatory aftermath, before leaving on a loss.
+  resolveTimingWindow(G, 'post_incident_resolve', incident, selections);
+  runModuleLifecycle(G, 'post_incident_resolve', {
+    payload: { incidentId: incident.incidentId, culpritId: incident.culpritId },
+  });
+}
+
+const chooseLightOfHopeTarget: Move<TragedyGameState> = (
+  { G, ctx, events, playerID }, interactionId: string, targetId: string,
+) => {
+  if (!playerID || playerID !== G.v1.leader || ctx.phase !== 'incidents') return INVALID_MOVE;
+  const pending = G.v1.pendingInteractions.find(interaction => interaction.kind === 'light_of_hope_choice');
+  if (!pending || pending.id !== interactionId || pending.actorSeat !== playerID) return INVALID_MOVE;
+  if (!pending.targetIds.includes(targetId) || !getLivingBoardCharacterIds(G).includes(targetId)) return INVALID_MOVE;
+
+  // No other incident can resolve while the choice is pending. The last occurrence
+  // is authoritative and keeps the culprit out of the public interaction.
+  const history = G.v1.loopState.incidentHistory;
+  const previous = history[history.length - 1];
+  if (!previous || previous.loop !== G.loopIndex || previous.day !== G.day
+    || previous.incidentId !== 'light_of_hope') return INVALID_MOVE;
+  const proc = getProcessor('ll_incident_light_of_hope');
+  if (!proc) return INVALID_MOVE;
+
+  const occurrence = { ...previous, id: pending.sourceId };
+  const selections = { target: targetId };
+  const previousValue = G.v1.characters[targetId].tokens.hope;
+  executeIncidentEffects(G, occurrence, selections, proc, 'chooseLightOfHopeTarget');
+  const nextValue = G.v1.characters[targetId].tokens.hope;
+  if (nextValue !== previousValue) {
+    const delta = nextValue - previousValue;
+    appendMoveResolutionFact({
+      G,
+      sourceId: 'chooseLightOfHopeTarget',
+      flowId: `incident:${pending.sourceId}`,
+      phase: ctx.phase,
+      phaseStep: 'light-of-hope-target',
+      outcome: 'light_of_hope_applied',
+      summary: `希望之光：${getLocalizedTerm(targetId)} 获得 1 希望`,
+      visibility: createPublicTimelineVisibility(),
+      compatibility: {
+        eventLogs: [{
+          type: 'resolve_effect',
+          payload: { targetType: 'character', targetId, effects: [{ kind: 'counter', counter: 'hope', delta }] },
+        }],
+      },
+      changes: [{ targetType: 'character', targetId, field: 'hope', delta, previousValue, nextValue }],
+    });
+  }
+  finishIncidentAftermath(G, occurrence, selections);
+  removePendingInteractionBySource(G, 'light_of_hope_choice');
+  if (G.v1.loopLost || G.v1.protagonistKilled) {
+    clearPendingInteractions(G);
+    events.setPhase('loop_end_check');
+  }
+};
+
 export function settleAutomaticIncident(
   G: TragedyGameState,
   incident: IncidentOccurrence,
@@ -3478,7 +3566,8 @@ const confirmIncidentsComplete: Move<TragedyGameState> = (
 ) => {
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
-  if (hasPendingButterflyChoiceInteraction(G)) return INVALID_MOVE;
+  if (hasPendingButterflyChoiceInteraction(G)
+      || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice')) return INVALID_MOVE;
   if (hasPendingIncidentResolutionInteractions(G)) return INVALID_MOVE;
 
   removePendingInteractionBySource(G, 'incident_resolution');
@@ -3813,5 +3902,6 @@ export const moves = {
   resolveIncident,
   confirmIncidentsComplete,
   chooseButterflyToken,
+  chooseLightOfHopeTarget,
   confirmLoopResult,
 };

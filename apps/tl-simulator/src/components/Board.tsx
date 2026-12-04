@@ -1,4 +1,4 @@
-import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, getSpellOfSympathyTargetIds, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -12,7 +12,7 @@ import { PHASE_LABELS, PHASE_HINTS, getCharImageSrc, getCharLabel, CHARACTERS } 
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
-import { SpellOfSympathyControls } from './board/SpellOfSympathyControls';
+import { LeaderCharacterChoiceControls } from './board/LeaderCharacterChoiceControls';
 // GoodwillPanel, IncidentPanel, ButterflyChoiceModal removed — now rendered inside InfoSidebar public tab
 import { getBoardInteractionState, getBoardHighlights, getLegalTargetsFromInteractionState, getModuleSurfaceViewModel } from './board/runtimeInteractionView';
 import type { CharacterHighlightInfo } from './board/runtimeInteractionView';
@@ -105,6 +105,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const eligibleCultists = isMastermind && resolvingCardChoices ? getCultistCardResolveChoices(_realG) : [];
   const spellOfSympathy = ctx.phase === 'day_start'
     ? _realG.v1.pendingInteractions.find(interaction => interaction.kind === 'spell_of_sympathy')
+    : undefined;
+  const lightOfHope = ctx.phase === 'incidents'
+    ? _realG.v1.pendingInteractions.find(interaction => interaction.kind === 'light_of_hope_choice')
     : undefined;
   const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
   const handEntries = handDeckIds.flatMap(deckId =>
@@ -600,7 +603,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
             finishAbilities: moves.finishAbilities,
           }}
           goodwillPanel={interactionState.goodwillPanel}
-          incidentPanel={interactionState.incidentPanel}
+          incidentPanel={lightOfHope ? { visible: false, entries: [] } : interactionState.incidentPanel}
           butterflyPanel={interactionState.butterflyChoicePanel}
           loopResultPanel={interactionState.loopResultPanel}
           interactionMoves={{
@@ -649,11 +652,25 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       )}
 
       {spellOfSympathy && (
-        <SpellOfSympathyControls
+        <LeaderCharacterChoiceControls
           key={`${spellOfSympathy.id}:${spellOfSympathy.actorSeat}`}
+          title="感应咒文"
+          confirmLabel="放置 2 友好"
           canChoose={viewerSeatId === spellOfSympathy.actorSeat}
-          targetIds={getSpellOfSympathyTargetIds(_realG)}
+          targetIds={getLivingBoardCharacterIds(_realG)}
           onChoose={targetId => moves.chooseSpellOfSympathy(spellOfSympathy.id, targetId)}
+          onPass={() => moves.chooseSpellOfSympathy(spellOfSympathy.id, null)}
+        />
+      )}
+
+      {lightOfHope && (
+        <LeaderCharacterChoiceControls
+          key={`${lightOfHope.id}:${lightOfHope.actorSeat}`}
+          title="希望之光"
+          confirmLabel="放置 1 希望"
+          canChoose={viewerSeatId === lightOfHope.actorSeat}
+          targetIds={getLivingBoardCharacterIds(_realG).filter(id => lightOfHope.targetIds.includes(id))}
+          onChoose={targetId => moves.chooseLightOfHopeTarget(lightOfHope.id, targetId)}
         />
       )}
 
