@@ -127,6 +127,7 @@ const loopResultEffects: ModuleLoopResultEffects = {
 };
 
 const interactionDescriptors: ModuleInteractionDescriptors = {
+  optionalDayEndAbilityRuleIds: ['wm_time_traveler_last_day_loss'],
   abilityTargetSlots: {
     wm_conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
     wm_paranoiac_intrigue_or_unease: buildMcParanoiacTargetSlots,

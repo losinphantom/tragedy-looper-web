@@ -697,12 +697,15 @@ export const roleProcessors: RuleProcessor[] = [
   {
     ruleId: 'time_traveler_end_of_last_day_loss',
     check(ctx) {
+      const wm = ctx.G.scriptOpen?.tragedySetId === 'weird_mythology';
+      // WM uses the optional night queue on every day, not an end-of-last-day dispatch.
+      if (wm && (ctx.G.daysPerLoop < 1 || ctx.G.day !== ctx.G.daysPerLoop)) return ok(false);
       const charId = ctx.characterId;
       if (!charId) return ok(false);
       const c = ctx.G.v1.characters[charId];
       if (!c || !c.alive) return ok(false);
       if (getCharVal(c, 'goodwill') <= 2) {
-        return ok(true, `时间旅者最终日友好 ${getCharVal(c, 'goodwill')} ≤ 2 → 主人公败北`);
+        return ok(true, `时间旅者最终日友好 ${getCharVal(c, 'goodwill')} ≤ 2 → 主人公败北`, wm);
       }
       return ok(false);
     },
