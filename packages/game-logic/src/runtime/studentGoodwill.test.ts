@@ -5,9 +5,12 @@ import { TragedyLooper } from '../game';
 import { buildIncidentInstanceKey } from '../scriptLoader';
 import { createEmptyTokenBag } from '../utils/tokenHelpers';
 
-it.each(['boy_student', 'girl_student', 'zero', 'no-peer'] as const)(
-  'only applies the student Goodwill ability to another student in the same area (%s)',
-  (scenario) => {
+it.each([
+  ['boy_student', false], ['girl_student', false], ['zero', false], ['no-peer', false],
+  ['girl_student', true], ['no-peer', true],
+] as const)(
+  'only applies the student Goodwill ability to another student in the same area (%s, auto: %s)',
+  (scenario, automatic) => {
     const actor = scenario === 'girl_student' ? 'girl_student' : 'boy_student';
     const target = actor === 'girl_student' ? 'boy_student' : 'girl_student';
     const noPeer = scenario === 'no-peer';
@@ -27,6 +30,7 @@ it.each(['boy_student', 'girl_student', 'zero', 'no-peer'] as const)(
         G.day = 1;
         G.daysPerLoop = 4;
         G.v1.settings.playerCount = 2;
+        G.v1.settings.autoResolve = automatic;
         G.v1.characters = {
           [actor]: { alive: true, locationId: 'hospital', tokens: { ...createEmptyTokenBag(), goodwill: 2, paranoia: 1 } },
           office_worker: { alive: true, locationId: 'hospital', tokens: { ...createEmptyTokenBag(), paranoia: 2 } },
@@ -50,7 +54,9 @@ it.each(['boy_student', 'girl_student', 'zero', 'no-peer'] as const)(
       const option = state().G.v1.goodwillInteraction.eligibleAbilities.find(ability => ability.abilityId === abilityId);
       if (noPeer) {
         expect(option).toBeUndefined();
+        expect(state().ctx.phase).toBe(automatic ? 'incidents' : 'goodwill_window');
       } else {
+        expect(state().ctx.phase).toBe('goodwill_window');
         expect(option?.targetSlots?.[0].eligibleCharacterIds).toEqual([target]);
         const before = state()._stateID;
         leader.moves.declareAbility(actor, abilityId, { target: 'office_worker' });
@@ -67,7 +73,7 @@ it.each(['boy_student', 'girl_student', 'zero', 'no-peer'] as const)(
         }
       }
       if (state().G.v1.goodwillInteraction.phase === 'leader_choosing') leader.moves.skipAllAbilities();
-      leader.moves.advancePhase();
+      if (state().ctx.phase === 'goodwill_window') leader.moves.advancePhase();
       const incident = director.getState()!.G.v1.pendingInteractions.find(item => item.kind === 'incident_resolution');
       expect(incident).toMatchObject({ incidentId: 'murder', culpritId: 'office_worker' });
       director.moves.resolveIncident(incident!.sourceId!, true, { target: actor });

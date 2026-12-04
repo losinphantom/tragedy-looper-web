@@ -45,8 +45,12 @@ function openMatch(day: number, culpritParanoia: number, autoResolve = true, alt
   const reconnect = makeClient('1');
   director.start();
   player.start();
-  expect(player.getState()!.ctx.phase).toBe('goodwill_window');
-  player.moves.advancePhase();
+  if (!autoResolve) {
+    expect(player.getState()!.ctx.phase).toBe('goodwill_window');
+    player.moves.advancePhase();
+  } else {
+    expect(player.getState()!.ctx.phase).not.toBe('goodwill_window');
+  }
   return {
     director, player, reconnect,
     close() { director.stop(); player.stop(); reconnect.stop(); },

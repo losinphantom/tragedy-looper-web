@@ -5,18 +5,24 @@ import { getPlayableHand } from '../action-cards/cardRegistry';
 import { TragedyLooper } from '../game';
 import { getActionDeckIdsForSeat } from '../playerConfig';
 
-it.each(['survive', 'key_person', 'protagonists', 'key_person_pass', 'rumor_btx'] as const)('takes two local clients through a tutorial match (%s)', (scenario) => {
+it.each([
+  ['survive', false], ['key_person', false], ['protagonists', false],
+  ['key_person_pass', false], ['rumor_btx', false],
+  ['survive', true], ['key_person', true],
+] as const)('takes two local clients through a tutorial match (%s, auto: %s)', (scenario, automatic) => {
   const multiplayer = Local();
-  const mastermind = Client({ game: TragedyLooper, multiplayer, matchID: scenario, playerID: '0', numPlayers: 2 });
-  const protagonist = Client({ game: TragedyLooper, multiplayer, matchID: scenario, playerID: '1', numPlayers: 2 });
+  const mastermind = Client({ game: TragedyLooper, multiplayer, matchID: `${scenario}-${automatic}`, playerID: '0', numPlayers: 2 });
+  let protagonist = Client({ game: TragedyLooper, multiplayer, matchID: `${scenario}-${automatic}`, playerID: '1', numPlayers: 2 });
   mastermind.start();
   protagonist.start();
   try {
     const state = () => mastermind.getState()!;
     const mm = mastermind.moves;
-    const player = protagonist.moves;
+    let player = protagonist.moves;
     mm.selectScript(scenario === 'rumor_btx' ? 'traditional_ensemble_murder' : 'first_steps_sample');
     expect(state().ctx.phase).toBe('lobby_wait');
+    if (automatic) mm.updateSetting('autoResolve', true);
+    expect(protagonist.getState()!.G.v1.settings.autoResolve).toBe(automatic);
     player.toggleReady();
     mm.startGame();
     expect(state().G.v1.settings.playerCount).toBe(2);
@@ -151,6 +157,7 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass', 'rumor_btx'
           break;
         }
         case 'goodwill_window':
+          if (automatic) expect(G.v1.goodwillInteraction.phase, 'empty Goodwill needs no click').toBe('leader_choosing');
           if (G.v1.goodwillInteraction.phase === 'leader_choosing') player.skipAllAbilities();
           else player.advancePhase();
           break;
@@ -160,6 +167,17 @@ it.each(['survive', 'key_person', 'protagonists', 'key_person_pass', 'rumor_btx'
             expect(protagonist.getState()!.G.v1.incidentCulprits).toEqual({});
             if (scenario === 'survive' && incident.incidentId === 'murder') {
               expect(incident.targetSlots[0]?.eligibleCharacterIds).toEqual([]);
+              if (automatic) {
+                // Real resync while the same match waits at the public incident checkpoint.
+                const before = protagonist.getState()!.G;
+                protagonist.stop();
+                protagonist = Client({ game: TragedyLooper, multiplayer, matchID: `${scenario}-${automatic}`, playerID: '1', numPlayers: 2 });
+                protagonist.start();
+                player = protagonist.moves;
+                expect(protagonist.getState()!.ctx.phase).toBe('incidents');
+                expect(protagonist.getState()!.G).toEqual(before);
+                expect(protagonist.getState()!.G.v1.incidentCulprits).toEqual({});
+              }
               mm.resolveIncident(incident.sourceId!, true);
               expect(state().G.v1.loopState.triggeredIncidents).toContain(3);
               expect(state().G.v1.characters.boy_student.alive).toBe(true);

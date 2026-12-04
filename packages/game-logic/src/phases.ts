@@ -298,8 +298,14 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
   // 交互模式：队长声明 → 剧作家裁定的对话流（纯 move + G 状态机）
   goodwill_window: {
     turn: allPlayersActive,
-    onBegin: ({ G }) => {
+    onBegin: ({ G, events }) => {
       beginGoodwillWindowPhase(G);
+      // In First Steps, declaring Goodwill is based on the public board.
+      // Secret refusal is adjudicated only after a Leader has declared a use.
+      if (G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps'
+        && G.v1.goodwillInteraction.phase === 'done') {
+        events.endPhase();
+      }
     },
     next: ({ G }) => G.v1.loopLost ? 'loop_end_check' : 'incidents',
   },
