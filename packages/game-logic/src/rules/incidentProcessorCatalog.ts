@@ -1121,22 +1121,16 @@ const wmIncidentProcessors: RuleProcessor[] = [
     ruleId: 'wm_incident_extinction_fire',
     check(ctx) {
       if (!ctx.incident) return ok(false);
-      const alreadyFired = !!ctx.G.v1.loopState?.abilityUsage?.['__wm_extinction_fire_global']?.usedThisLoop;
-      if (alreadyFired) return ok(true, '灭绝之火：非首次发生，无现象');
+      if (ctx.G.v1.wmFireOfDemiseOccurred) return ok(true, '灭绝之火：非首次发生，无现象');
       return ok(true, '灭绝之火：首次发生，全体角色和主人公死亡');
     },
     execute(ctx) {
       if (shouldSkipIncidentByImmunity(ctx) || shouldSkipIncidentByRemoval(ctx)) return;
-      // 检查是否为本局游戏首次发生（跨轮回追踪）
-      const globalKey = '__wm_extinction_fire_global';
-      if (ctx.G.v1.loopState?.abilityUsage?.[globalKey]?.usedThisLoop) {
+      if (ctx.G.v1.wmFireOfDemiseOccurred) {
         ctx.G.publicLog.push('📋 灭绝之火：非首次发生，无现象');
         return;
       }
-      // 标记全局已发生
-      if (!ctx.G.v1.loopState.abilityUsage[globalKey]) {
-        ctx.G.v1.loopState.abilityUsage[globalKey] = { usedToday: true, usedThisLoop: true };
-      }
+      ctx.G.v1.wmFireOfDemiseOccurred = true;
       // 所有角色死亡
       const deaths: string[] = [];
       for (const [id, c] of Object.entries(ctx.G.v1.characters)) {
@@ -1147,8 +1141,7 @@ const wmIncidentProcessors: RuleProcessor[] = [
       applyIncidentDeathLinks(ctx, deaths);
       // 主人公死亡
       triggerProtagonistDeath(ctx.G, '灭绝之火：首次发生');
-      ctx.G.publicLog.push('🔥 灭绝之火：所有角色和主人公死亡！');
-      ctx.G.fullLog.push(`[事件] 灭绝之火首次发生：${deaths.length}名角色+主人公死亡`);
+      ctx.G.fullLog.push(`[事件] 灭绝之火首次发生：${deaths.length}名角色实际死亡`);
     },
   },
 

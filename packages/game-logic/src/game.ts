@@ -286,6 +286,8 @@ export interface TragedyGameState extends MatchState {
     };
     /** Current AHR singularity tracks whether it has already occurred this game */
     ahrSingularityOccurred: boolean;
+    /** Fire of Demise has a lethal effect once per match, not once per loop. */
+    wmFireOfDemiseOccurred: boolean;
     /** Team-level hope / despair runtime for expansion rules */
     protagonists: {
       tokens: {
@@ -440,6 +442,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
           lastLoopEndGauge: 0,
         },
         ahrSingularityOccurred: false,
+        wmFireOfDemiseOccurred: false,
         protagonists: {
           tokens: {
             paranoia: 0,
@@ -681,6 +684,7 @@ function filterForPlayer(
     seatHands: filteredHands,
     v1: {
       ...G.v1,
+      wmFireOfDemiseOccurred: isMastermind && G.v1.wmFireOfDemiseOccurred,
       // 所有面朝下的牌：只有出牌者自己能看到牌面，其他人看到 'hidden'
       playedCards: G.v1.playedCards.map((card) => {
         if (shouldRevealPlayedCards) {

@@ -698,6 +698,7 @@ const selectScript: Move<TragedyGameState> = ({ G, ctx, events, playerID }, scri
   G.v1.incidentCulprits = script.incidentCulprits;
   G.v1.activePlots = script.activePlots;
   G.v1.loopState = script.loopState;
+  G.v1.wmFireOfDemiseOccurred = false;
   G.v1.castDefinitions = script.castDefinitions;
   G.v1.currentScriptId = scriptId;
   G.leaderSeat = G.v1.leader;

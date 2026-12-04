@@ -46,3 +46,7 @@
 导入时保留档案副阴谋枚举编码中的替代项；无后缀或互相冲突的编码不猜测替代项。缺失或无效的替代项会被剧本校验标记。替代项与当前生效的主阴谋仅剧作家可见；主角仍可按「先祖记忆」得知 X1。
 
 规则回归采用 [Bella Stellarum 官方说明（含剧透）](https://images-cdn.zmangames.com/us-east-1/filer_public/fc/29/fc2954ec-993e-4388-9b58-3d33b173cb46/en-tragedy-looper-ce-masterbook.pdf#page=10) 的主阴谋配对，使用缩短的自制局面，不是完整剧本导入。
+
+## 灭绝之火（整局一次）
+
+按 [Z-Man《Cosmic Evil》第 19 页](https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=19)，首次发生才结算死亡效果，换轮回不会恢复。以后满足门槛仍记作事件发生，但没有这个事件自身的死亡效果。未发生不消耗首次效果；首次发生时仍按正常的不死和护卫规则结算。
