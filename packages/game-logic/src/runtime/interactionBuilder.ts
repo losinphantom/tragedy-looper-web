@@ -5,7 +5,7 @@ import { ALL_LOCATIONS } from '../data/boardGraph';
 
 export function buildIncidentResolutionInteractions(
   G: TragedyGameState,
-): Array<Extract<RuntimeInteraction, { kind: 'incident_resolution' }>> {
+): Array<Extract<RuntimeInteraction, { kind: 'incident_resolution' }> & { sourceId: string }> {
   const todayIncidents = G.v1.scheduledIncidents.filter(incident => incident.day === G.day);
   const incidentOccurrences = new Map<string, number>();
 

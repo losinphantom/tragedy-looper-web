@@ -51,3 +51,11 @@
 [spellcaster]: https://images.zmangames.com/filer_public/62/f6/62f6950c-3b2d-4f43-a107-374e61302025/zm7472_tragedy_looper_cosmic_evil_rules.pdf#page=16
 [transfer]: https://w.atwiki.jp/rooper/pages/15.html
 [transfer-arrival]: https://images-cdn.zmangames.com/us-east-1/filer_public/cc/e2/cce2a195-8ca9-46ff-a949-5d5d225b8eaf/en-tragedy-looper-ce-summary-sheet-v3.pdf#page=1
+
+### 单一无选择事件：官方首剧本的第 3 天
+
+以 [Z-Man 剧作家手册，第 18–19 页（剧透）](https://images-cdn.zmangames.com/us-east-1/filer_public/d2/1b/d21bf5e1-0661-4d8d-aa02-369b4204b7db/en-tragedylooper-masterbook_lowrez.pdf#page=18)和[规则书，第 25 页](https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=25)为依据：
+
+- 自动模式下，First Steps 当天只安排自杀事件时，进入事件阶段便由引擎判定。官方首剧本第 3 天的少女有 3 枚不安时会死亡并结束当前轮回；只有 2 枚时则不发生事件。两种结果都无需剧作家确认。
+- 公开流程根据公开日程决定是否自动处理，不因隐藏犯人而加一道等待。未发生的具体原因只给剧作家；公开结果与重连一致。
+- 第 2 天谋杀仍由剧作家选受害者。手动模式、同日多个事件、其他模块未改。测试使用官方首剧本的事件阶段局面，不是整本导入或整局通关。

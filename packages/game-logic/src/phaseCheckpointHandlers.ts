@@ -7,6 +7,7 @@ import { collectEligibleAbilities } from './engine/goodwillResolver';
 import { getProcessor, resolveLoopBoundary } from './ruleEngine';
 import { getToken } from './utils/tokenHelpers';
 import { buildIncidentResolutionInteractions } from './runtime/interactionBuilder';
+import { settleAutomaticIncident } from './moves';
 import {
   buildGoodwillInteraction,
   clearPendingInteractions,
@@ -259,6 +260,7 @@ export function beginGoodwillWindowPhase(G: TragedyGameState): void {
   );
 }
 
+// Returns whether the phase must wait for the Mastermind.
 export function beginIncidentsPhase(G: TragedyGameState): boolean {
   const flowId = startTimelineFlow(G);
   clearPendingInteractions(G);
@@ -290,12 +292,23 @@ export function beginIncidentsPhase(G: TragedyGameState): boolean {
     },
   });
 
+  const incidentInteractions = buildIncidentResolutionInteractions(G);
+  const [incident] = incidentInteractions;
+  // Choose the automatic route from public script information, not secret
+  // trigger conditions or the number of available targets.
+  if (G.v1.settings.autoResolve
+    && G.scriptOpen?.tragedySetId === 'first_steps'
+    && incidentInteractions.length === 1
+    && incident.incidentId === 'suicide'
+    && settleAutomaticIncident(G, { ...incident, id: incident.sourceId })) {
+    return false;
+  }
+
   if (G.v1.settings.autoResolve) {
     manualPrompt(G, 'incident_check');
     manualIncidentPrompt(G);
   }
 
-  const incidentInteractions = buildIncidentResolutionInteractions(G);
   replacePendingInteractions(G, incidentInteractions);
   return true;
 }

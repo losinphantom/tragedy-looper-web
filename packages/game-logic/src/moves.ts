@@ -3049,6 +3049,7 @@ const resolveIncident: Move<TragedyGameState> = (
 ) => {
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
+  if (typeof triggered !== 'boolean') return INVALID_MOVE;
   if (hasPendingButterflyChoiceInteraction(G)) return INVALID_MOVE;
 
   const runtimeIncident = getPendingIncidentResolutionInteractionBySource(G, pendingIncidentId);
@@ -3063,10 +3064,50 @@ const resolveIncident: Move<TragedyGameState> = (
       }
     : shadowIncident;
   if (!incident) return INVALID_MOVE;
+  const result = settleIncident(G, incident, triggered, selectedTargets);
+  if (result === INVALID_MOVE) return INVALID_MOVE;
+  if (result === 'awaiting_butterfly_choice') return;
+
+  // 检查败北
+  if (G.v1.loopLost || G.v1.protagonistKilled) {
+    clearPendingInteractions(G);
+    events.setPhase('loop_end_check');
+    return;
+  }
+
+  // 队列为空后停留在当前阶段，等待显式 NEXT
+  if (!hasPendingIncidentResolutionInteractions(G)) {
+    clearPendingInteractions(G);
+    return;
+  }
+};
+
+type IncidentOccurrence = {
+  id: string;
+  day: number;
+  incidentId: string;
+  culpritId: string;
+  targetSlots: TargetSlot[];
+};
+
+function settleIncident(
+  G: TragedyGameState,
+  incident: IncidentOccurrence,
+  declaredTrigger: boolean | undefined,
+  selectedTargets?: Record<string, string>,
+): typeof INVALID_MOVE | 'awaiting_butterfly_choice' | void {
   const flowId = `incident:${incident.id}`;
+  const automatic = declaredTrigger === undefined;
+  const source = {
+    system: automatic ? 'phase' as const : 'move' as const,
+    id: automatic ? 'settleAutomaticIncident' : 'resolveIncident',
+    phase: 'incidents',
+  };
+  const mastermindActor = { role: 'mastermind' as const, seatId: '0' };
   const triggerStatus = getIncidentTriggerStatus(G, incident.day, incident.incidentId, incident.culpritId);
 
-  if (triggered !== triggerStatus.shouldTrigger) return INVALID_MOVE;
+  if (declaredTrigger !== undefined && declaredTrigger !== triggerStatus.shouldTrigger) return INVALID_MOVE;
+  const triggered = triggerStatus.shouldTrigger;
 
   const usedSelections = selectedTargets || {};
   const requiredSlotIds = getModuleIncidentRequiredSlotIds(G, incident.incidentId, {
@@ -3116,9 +3157,9 @@ const resolveIncident: Move<TragedyGameState> = (
     if (!incidentDef?.rules?.[0]?.id) {
       appendMoveResolutionFact({
         G,
-        sourceId: 'resolveIncident',
+        sourceId: source.id,
         flowId,
-        phase: ctx.phase || undefined,
+        phase: source.phase,
         phaseStep: 'resolve-incident-missing-definition',
         outcome: 'incident_resolution_blocked',
         summary: `未找到事件定义: ${setId}:${incident.incidentId}`,
@@ -3134,9 +3175,9 @@ const resolveIncident: Move<TragedyGameState> = (
     if (incident.incidentId !== 'butterfly_effect' && !proc) {
       appendMoveResolutionFact({
         G,
-        sourceId: 'resolveIncident',
+        sourceId: source.id,
         flowId,
-        phase: ctx.phase || undefined,
+        phase: source.phase,
         phaseStep: 'resolve-incident-missing-processor',
         outcome: 'incident_resolution_blocked',
         summary: `未找到事件处理器: ${ruleId}`,
@@ -3188,15 +3229,8 @@ const resolveIncident: Move<TragedyGameState> = (
         type: 'incident_resolved',
         flowId,
         causedByFactIds: getLatestFactIdForFlow(G, flowId) ? [getLatestFactIdForFlow(G, flowId)!] : [],
-        source: {
-          system: 'move',
-          id: 'resolveIncident',
-          phase: ctx.phase || undefined,
-        },
-        actor: {
-          role: 'mastermind',
-          seatId: '0',
-        },
+        source,
+        actor: automatic ? null : mastermindActor,
         visibility: createPublicTimelineVisibility(),
         payload: {
           family: 'resolution',
@@ -3210,7 +3244,7 @@ const resolveIncident: Move<TragedyGameState> = (
           }),
         },
         gameTime: {
-          phase: ctx.phase || null,
+          phase: source.phase,
           phaseStep: 'resolve-incident-butterfly-pending',
         },
       });
@@ -3218,16 +3252,8 @@ const resolveIncident: Move<TragedyGameState> = (
         type: 'incident_resolved',
         flowId,
         causedByFactIds: [incidentFact.factId],
-        source: {
-          system: 'move',
-          id: 'resolveIncident',
-          phase: ctx.phase || undefined,
-        },
-        actor: {
-          role: 'mastermind',
-          seatId: '0',
-          characterId: incident.culpritId || undefined,
-        },
+        source,
+        actor: automatic ? null : { ...mastermindActor, characterId: incident.culpritId || undefined },
         visibility: createMastermindTimelineVisibility(),
         payload: {
           family: 'resolution',
@@ -3240,7 +3266,7 @@ const resolveIncident: Move<TragedyGameState> = (
           }),
         },
         gameTime: {
-          phase: ctx.phase || null,
+          phase: source.phase,
           phaseStep: 'resolve-incident-butterfly-pending-secret',
         },
       });
@@ -3249,7 +3275,7 @@ const resolveIncident: Move<TragedyGameState> = (
         ...choice,
         allowedTokens: [...choice.allowedTokens],
       });
-      return;
+      return 'awaiting_butterfly_choice';
     }
 
     const hasActiveIncidentResolveRules = (G.v1.activeRuleDefinitions || []).some(
@@ -3268,9 +3294,9 @@ const resolveIncident: Move<TragedyGameState> = (
       if (resolution.executed.length === 0) {
         appendMoveResolutionFact({
           G,
-          sourceId: 'resolveIncident',
+          sourceId: source.id,
           flowId,
-          phase: ctx.phase || undefined,
+          phase: source.phase,
           phaseStep: 'resolve-incident-no-effects',
           outcome: 'incident_triggered_no_effects',
           summary: `${incident.incidentId}: 触发但无执行效果`,
@@ -3291,9 +3317,9 @@ const resolveIncident: Move<TragedyGameState> = (
       proc!.execute(ruleCtx);
       appendMoveResolutionFact({
         G,
-        sourceId: 'resolveIncident',
+        sourceId: source.id,
         flowId,
-        phase: ctx.phase || undefined,
+        phase: source.phase,
         phaseStep: 'resolve-incident-triggered-secret',
         outcome: 'incident_triggered',
         summary: `${incident.incidentId}: 触发`,
@@ -3307,15 +3333,8 @@ const resolveIncident: Move<TragedyGameState> = (
       type: 'incident_resolved',
       flowId,
       causedByFactIds: getLatestFactIdForFlow(G, flowId) ? [getLatestFactIdForFlow(G, flowId)!] : [],
-      source: {
-        system: 'move',
-        id: 'resolveIncident',
-        phase: ctx.phase || undefined,
-      },
-      actor: {
-        role: 'mastermind',
-        seatId: '0',
-      },
+      source,
+      actor: automatic ? null : mastermindActor,
       visibility: createPublicTimelineVisibility(),
       payload: {
         family: 'resolution',
@@ -3329,7 +3348,7 @@ const resolveIncident: Move<TragedyGameState> = (
         }),
       },
       gameTime: {
-        phase: ctx.phase || null,
+        phase: source.phase,
         phaseStep: 'resolve-incident-triggered',
       },
     });
@@ -3346,15 +3365,8 @@ const resolveIncident: Move<TragedyGameState> = (
       type: 'incident_resolved',
       flowId,
       causedByFactIds: getLatestFactIdForFlow(G, flowId) ? [getLatestFactIdForFlow(G, flowId)!] : [],
-      source: {
-        system: 'move',
-        id: 'resolveIncident',
-        phase: ctx.phase || undefined,
-      },
-      actor: {
-        role: 'mastermind',
-        seatId: '0',
-      },
+      source,
+      actor: automatic ? null : mastermindActor,
       visibility: createPublicTimelineVisibility(),
       payload: {
         family: 'resolution',
@@ -3373,7 +3385,7 @@ const resolveIncident: Move<TragedyGameState> = (
         }),
       },
       gameTime: {
-        phase: ctx.phase || null,
+        phase: source.phase,
         phaseStep: 'resolve-incident-not-triggered',
       },
     });
@@ -3381,16 +3393,8 @@ const resolveIncident: Move<TragedyGameState> = (
       type: 'incident_resolved',
       flowId,
       causedByFactIds: [publicFact.factId],
-      source: {
-        system: 'move',
-        id: 'resolveIncident',
-        phase: ctx.phase || undefined,
-      },
-      actor: {
-        role: 'mastermind',
-        seatId: '0',
-        characterId: incident.culpritId || undefined,
-      },
+      source,
+      actor: automatic ? null : { ...mastermindActor, characterId: incident.culpritId || undefined },
       visibility: createMastermindTimelineVisibility(),
       payload: {
         family: 'resolution',
@@ -3403,7 +3407,7 @@ const resolveIncident: Move<TragedyGameState> = (
         }),
       },
       gameTime: {
-        phase: ctx.phase || null,
+        phase: source.phase,
         phaseStep: 'resolve-incident-not-triggered-secret',
       },
     });
@@ -3411,20 +3415,14 @@ const resolveIncident: Move<TragedyGameState> = (
 
   // 从队列移除
   removePendingInteractionBySource(G, 'incident_resolution', incident.id);
+}
 
-  // 检查败北
-  if (G.v1.loopLost || G.v1.protagonistKilled) {
-    clearPendingInteractions(G);
-    events.setPhase('loop_end_check');
-    return;
-  }
-
-  // 队列为空后停留在当前阶段，等待显式 NEXT
-  if (!hasPendingIncidentResolutionInteractions(G)) {
-    clearPendingInteractions(G);
-    return;
-  }
-};
+export function settleAutomaticIncident(
+  G: TragedyGameState,
+  incident: IncidentOccurrence,
+): boolean {
+  return settleIncident(G, incident, undefined) !== INVALID_MOVE;
+}
 
 // ── confirmIncidentsComplete: 确认事件处理完毕 ───────────────────────────────
 

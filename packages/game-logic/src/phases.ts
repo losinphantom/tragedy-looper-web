@@ -305,15 +305,14 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
   },
 
   // ── Incidents ─────────────────────────────────────────────────────────────
-  // 交互模式：剧作家手动裁定每个事件（触发/不触发 + 目标选择）
+  // 自动模式中，已验证的无选择事件交给引擎；其他事件保留剧作家裁定。
   incidents: {
     turn: allPlayersActive,
     onBegin: ({ G, events }) => {
-      const hasScheduledIncidents = beginIncidentsPhase(G);
-      // The public schedule, not hidden trigger conditions, controls phase advancement.
-      if (G.v1.settings.autoResolve && !hasScheduledIncidents) events.endPhase();
+      const needsMastermind = beginIncidentsPhase(G);
+      if (G.v1.settings.autoResolve && !needsMastermind) events.endPhase();
     },
-    next: ({ G }) => G.v1.loopLost ? 'loop_end_check' : 'day_end',
+    next: ({ G }) => G.v1.loopLost || G.v1.protagonistKilled ? 'loop_end_check' : 'day_end',
   },
 
   // ── Day End — leader rotation, night abilities ────────────────────────────
