@@ -85,6 +85,12 @@ export function setTimeSpiralDiscussionInteraction(G: TragedyGameState): void {
   }], undefined, 'setTimeSpiralDiscussionInteraction');
 }
 
+export function getSpellOfSympathyTargetIds(G: TragedyGameState): string[] {
+  return Object.entries(G.v1.characters)
+    .filter(([, character]) => character.alive && Object.prototype.hasOwnProperty.call(G.v1.locations, character.locationId))
+    .map(([id]) => id);
+}
+
 export function syncPendingInteractionsFromLegacyState(
   G: TragedyGameState,
   phase: string,
@@ -239,7 +245,7 @@ function buildInteractionVisibility(
   interaction: RuntimeInteraction,
 ) {
   // The public phase already announces the result; the ruling snapshot contains its private cause.
-  if (interaction.kind === 'time_spiral_discussion') {
+  if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy') {
     return createPublicTimelineVisibility();
   }
 

@@ -6776,12 +6776,13 @@ describe('script playability gate', () => {
     });
   });
 
-  it('applies weird mythology day_start Ex threshold effects through module lifecycle hooks', () => {
+  it('queues the Weird Mythology Ex 1 opening choice instead of placing counters', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.scriptOpen = { tragedySetId: 'weird_mythology' } as any;
     G.day = 0;
     G.v1.ex.enabled = true;
     G.v1.ex.gauge = 1;
+    G.v1.locations.city = { tokens: createEmptyTokenBag() };
     G.v1.characters = {
       office_worker: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
     };
@@ -6791,6 +6792,10 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn() },
     });
 
+    const pending = G.v1.pendingInteractions.find(interaction => interaction.kind === 'spell_of_sympathy');
+    expect(pending).toMatchObject({ actorSeat: '1', phase: 'day_start', blocking: true });
+    expect(getToken(G.v1.characters.office_worker, 'goodwill')).toBe(0);
+    (moves.chooseSpellOfSympathy as Function)({ G, ctx: { phase: 'day_start' }, playerID: '1' }, pending!.id, 'office_worker');
     expect(getToken(G.v1.characters.office_worker, 'goodwill')).toBe(2);
     expect(G.publicLog.some(line => line.includes('感应咒文'))).toBe(true);
   });

@@ -1,4 +1,4 @@
-import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getMaxCardsForSeat, getSpellOfSympathyTargetIds, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -12,6 +12,7 @@ import { PHASE_LABELS, PHASE_HINTS, getCharImageSrc, getCharLabel, CHARACTERS } 
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
+import { SpellOfSympathyControls } from './board/SpellOfSympathyControls';
 // GoodwillPanel, IncidentPanel, ButterflyChoiceModal removed — now rendered inside InfoSidebar public tab
 import { getBoardInteractionState, getBoardHighlights, getLegalTargetsFromInteractionState, getModuleSurfaceViewModel } from './board/runtimeInteractionView';
 import type { CharacterHighlightInfo } from './board/runtimeInteractionView';
@@ -102,6 +103,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const agreedToSkip = viewerSeatId !== null && skipApprovals.includes(viewerSeatId);
   const resolvingCardChoices = ctx.phase === 'resolve_cards' && hasCardResolveChoiceWindow(_realG);
   const eligibleCultists = isMastermind && resolvingCardChoices ? getCultistCardResolveChoices(_realG) : [];
+  const spellOfSympathy = ctx.phase === 'day_start'
+    ? _realG.v1.pendingInteractions.find(interaction => interaction.kind === 'spell_of_sympathy')
+    : undefined;
   const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
   const handEntries = handDeckIds.flatMap(deckId =>
     (G.seatHands[deckId] || []).map(cardTemplateId => ({ deckId, cardTemplateId })));
@@ -642,6 +646,15 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
             </label>
           ))}
         </div>
+      )}
+
+      {spellOfSympathy && (
+        <SpellOfSympathyControls
+          key={`${spellOfSympathy.id}:${spellOfSympathy.actorSeat}`}
+          canChoose={viewerSeatId === spellOfSympathy.actorSeat}
+          targetIds={getSpellOfSympathyTargetIds(_realG)}
+          onChoose={targetId => moves.chooseSpellOfSympathy(spellOfSympathy.id, targetId)}
+        />
       )}
 
       {/* Footer: Hand + Controls */}

@@ -62,12 +62,14 @@ import {
   clearPendingInteractions,
   enqueueButterflyChoiceInteraction,
   getPendingGoodwillInteraction,
+  getSpellOfSympathyTargetIds,
   getPendingIncidentResolutionInteractionBySource,
   getPendingButterflyChoiceInteraction,
   getPendingLoopResultResolutionInteraction,
   hasPendingButterflyChoiceInteraction,
   hasPendingIncidentResolutionInteractions,
   removePendingInteractionBySource,
+  replacePendingInteractions,
   setPendingGoodwillInteraction,
   syncPendingIncidentCompatibilitySlice,
   syncPendingInteractionsFromLegacyState,
@@ -1375,6 +1377,11 @@ const setLeader: Move<TragedyGameState> = (
   const previousLeaderSeat = G.leaderSeat;
   G.v1.leader = leaderSeat;
   G.leaderSeat = leaderSeat;
+  if (G.v1.pendingInteractions.some(interaction => interaction.kind === 'spell_of_sympathy')) {
+    replacePendingInteractions(G, G.v1.pendingInteractions.map(interaction =>
+      interaction.kind === 'spell_of_sympathy' ? { ...interaction, actorSeat: leaderSeat } : interaction,
+    ), G.v1.activeInteractionId);
+  }
   appendMoveManualFact({
     G,
     sourceId: 'setLeader',
@@ -2967,6 +2974,45 @@ function finishGoodwillResolution(
   }
 }
 
+const chooseSpellOfSympathy: Move<TragedyGameState> = (
+  { G, ctx, playerID }, interactionId: string, targetId: string | null,
+) => {
+  if (!playerID || playerID !== G.v1.leader || ctx.phase !== 'day_start') return INVALID_MOVE;
+  const pending = G.v1.pendingInteractions.find(interaction =>
+    interaction.kind === 'spell_of_sympathy' && interaction.id === interactionId);
+  if (!pending || pending.actorSeat !== playerID) return INVALID_MOVE;
+  if (targetId !== null && !getSpellOfSympathyTargetIds(G).includes(targetId)) return INVALID_MOVE;
+
+  const previousValue = targetId === null ? 0 : G.v1.characters[targetId].tokens.goodwill;
+  const nextValue = targetId === null ? 0 : addToken(G.v1.characters[targetId], 'goodwill', 2);
+  const summary = targetId === null
+    ? '队长跳过感应咒文'
+    : `感应咒文：${getLocalizedTerm(targetId)} 获得 2 友好`;
+  appendMoveResolutionFact({
+    G,
+    sourceId: 'chooseSpellOfSympathy',
+    flowId: pending.id,
+    phase: ctx.phase,
+    phaseStep: 'spell-of-sympathy',
+    outcome: targetId === null ? 'spell_of_sympathy_passed' : 'spell_of_sympathy_applied',
+    summary,
+    visibility: createPublicTimelineVisibility(),
+    compatibility: {
+      publicLog: [summary],
+      ...(targetId === null ? {} : {
+        eventLogs: [{
+          type: 'resolve_effect',
+          payload: { targetType: 'character', targetId, effects: [{ kind: 'counter', counter: 'goodwill', delta: 2 }] },
+        }],
+      }),
+    },
+    changes: targetId === null ? [] : [{
+      targetType: 'character', targetId, field: 'goodwill', delta: 2, previousValue, nextValue,
+    }],
+  });
+  removePendingInteractionBySource(G, 'spell_of_sympathy');
+};
+
 const chooseSpellcasterEx: Move<TragedyGameState> = ({ G, ctx, playerID }, increase: boolean) => {
   if (!playerID || playerID !== G.v1.leader || ctx.phase !== 'goodwill_window') return INVALID_MOVE;
   const interaction = getPendingGoodwillInteraction(G);
@@ -3762,6 +3808,7 @@ export const moves = {
   declareAbility,
   resolveAbility,
   chooseSpellcasterEx,
+  chooseSpellOfSympathy,
   skipAllAbilities,
   resolveIncident,
   confirmIncidentsComplete,

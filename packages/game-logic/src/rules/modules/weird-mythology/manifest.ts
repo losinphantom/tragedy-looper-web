@@ -12,7 +12,7 @@ import type {
   ModuleLoopResultEffects,
 } from '../../moduleLifecycle';
 import { triggerProtagonistDeath } from '../../../lossConditions';
-import { addToken } from '../../../utils/tokenHelpers';
+import { getSpellOfSympathyTargetIds, replacePendingInteractions } from '../../../runtime/interactions';
 import { ensureExState } from '../../incidentEx';
 import { weirdMythologyRoleGoodwillAfterResolveHooks } from '../../roles/weirdMythologyGoodwillHooks';
 import { weirdMythologyIncidentProcessors } from './incidents';
@@ -30,12 +30,17 @@ const lifecycleHooks: ModuleLifecycleHooks = {
       const ex = ensureExState(G);
       if (!ex.enabled || ex.gauge < 1) return;
 
-      const target = Object.entries(G.v1.characters).find(([_, character]) => character.alive)?.[0];
-      if (!target) return;
+      if (getSpellOfSympathyTargetIds(G).length === 0) return;
 
-      addToken(G.v1.characters[target], 'goodwill', 2);
-      G.publicLog.push(`🔮 感应咒文（Ex≥1）：${target} +2 友好`);
-      G.fullLog.push(`[旧日魔术] 感应咒文：Ex=${ex.gauge}≥1，${target} 获得 2 友好`);
+      const otherInteractions = G.v1.pendingInteractions.filter(item => item.kind !== 'time_spiral_discussion');
+      replacePendingInteractions(G, [{
+        id: `spell-of-sympathy:${G.loopIndex}`,
+        kind: 'spell_of_sympathy',
+        phase: 'day_start',
+        actorSeat: G.v1.leader,
+        blocking: true,
+        description: '感应咒文',
+      }, ...otherInteractions]);
     },
   ],
   resolve_cards: [

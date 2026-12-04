@@ -53,6 +53,11 @@ export const TimeSpiralDiscussionInteractionSchema = RuntimeInteractionBaseSchem
   phase: z.literal('time_spiral'),
 });
 
+export const SpellOfSympathyInteractionSchema = RuntimeInteractionBaseSchema.extend({
+  kind: z.literal('spell_of_sympathy'),
+  phase: z.literal('day_start'),
+});
+
 export const MastermindAbilityInteractionSchema = RuntimeInteractionBaseSchema.extend({
   kind: z.literal('mastermind_ability'),
   phase: z.enum(['mastermind_abilities', 'day_end']),
@@ -121,6 +126,7 @@ export const LoopResultResolutionInteractionSchema = RuntimeInteractionBaseSchem
 
 export const RuntimeInteractionSchema = z.discriminatedUnion('kind', [
   TimeSpiralDiscussionInteractionSchema,
+  SpellOfSympathyInteractionSchema,
   MastermindAbilityInteractionSchema,
   GoodwillInteractionSchema,
   IncidentResolutionInteractionSchema,

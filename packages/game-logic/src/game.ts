@@ -155,6 +155,7 @@ export interface PendingIncident {
 interface RuntimeInteractionBase<
   Kind extends
     | 'time_spiral_discussion'
+    | 'spell_of_sympathy'
     | 'mastermind_ability'
     | 'goodwill'
     | 'incident_resolution'
@@ -173,6 +174,7 @@ interface RuntimeInteractionBase<
 
 export type RuntimeInteraction =
   | RuntimeInteractionBase<'time_spiral_discussion', 'time_spiral'>
+  | RuntimeInteractionBase<'spell_of_sympathy', 'day_start'>
   | (RuntimeInteractionBase<'mastermind_ability', 'mastermind_abilities' | 'day_end'> & {
       ruleId: string;
       characterId: string;
@@ -542,7 +544,7 @@ function filterForPlayer(
   const redactInteractionForPublic = (
     interaction: TragedyGameState['v1']['pendingInteractions'][number],
   ): TragedyGameState['v1']['pendingInteractions'][number] | null => {
-    if (interaction.kind === 'time_spiral_discussion') return interaction;
+    if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy') return interaction;
 
     if (interaction.kind === 'goodwill') {
       if (isLeader) return interaction;
@@ -615,7 +617,7 @@ function filterForPlayer(
         continue;
       }
 
-      if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'goodwill') {
+      if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'goodwill' || interaction.kind === 'spell_of_sympathy') {
         const redacted = redactInteractionForPublic(interaction);
         if (redacted != null) visible.push(redacted);
       }

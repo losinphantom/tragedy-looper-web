@@ -19,6 +19,7 @@ export type {
 } from './game';
 export { moves } from './moves';
 export { phases } from './phases';
+export { getSpellOfSympathyTargetIds } from './runtime/interactions';
 export {
   ResultAnnouncementPayloadSchema,
 } from './resultAnnouncementSchema';
