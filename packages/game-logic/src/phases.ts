@@ -322,8 +322,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
   },
 
   // ── Day End — leader rotation, night abilities ────────────────────────────
-  // 沙盒模式：剧作家手动推进（处理【夜晚】时序能力）
-  // 结算模式：自动跳过
+  // First Steps 自动模式先结算确定的强制能力；正常夜晚仍保留统一的推进操作。
   day_end: {
     turn: allPlayersActive,
     onBegin: ({ G, events }) => {

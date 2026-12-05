@@ -1,3 +1,4 @@
+import { emitAbilityResolveEffects, snapshotGameState } from './abilityEffects';
 import { isScheduledCharacterOffBoard } from './runtime/castArrival';
 import type { TragedyGameState } from './game';
 import { getProtagonistSeats, shouldRotateLeader } from './playerConfig';
@@ -74,11 +75,13 @@ function buildPendingAbilitiesForTiming(
   G: TragedyGameState,
   timing: 'mastermind_ability' | 'day_end',
   phase: 'mastermind_abilities' | 'day_end',
+  autoSerialKiller = false,
 ): typeof G.v1.pendingAbilities {
   const matched = (G.v1.activeRuleDefinitions || [])
     .filter((rule) => {
       if (rule.timing !== timing || isScheduledCharacterOffBoard(G, rule.characterId)) return false;
       if (timing !== 'day_end') return true;
+      if (autoSerialKiller && rule.ruleId === 'serial_killer_day_end_kill') return false;
       return rule.mandatory
         || isModuleCrossPhaseAbility(G, rule.ruleId)
         || isModuleOptionalDayEndAbility(G, rule.ruleId);
@@ -172,6 +175,22 @@ export function beginMastermindAbilitiesPhase(G: TragedyGameState): void {
   queuePendingAbilities(G, buildMastermindPendingAbilities(G), 'mastermind_abilities');
 }
 
+function settleFirstStepsSerialKiller(G: TragedyGameState): void {
+  const ruleId = 'serial_killer_day_end_kill';
+  for (const rule of G.v1.activeRuleDefinitions) {
+    if (rule.ruleId !== ruleId || !rule.mandatory || rule.timing !== 'day_end'
+      || isScheduledCharacterOffBoard(G, rule.characterId)) continue;
+    const processor = getProcessor(ruleId);
+    const context = { G, timing: 'day_end', characterId: rule.characterId };
+    if (!processor?.check(context).triggered) continue;
+
+    const before = snapshotGameState(G);
+    processor.execute(context);
+    emitAbilityResolveEffects(G, undefined, 'day_end', before, { system: 'phase', id: 'day_end' });
+    if (G.v1.loopLost || G.v1.protagonistKilled) return;
+  }
+}
+
 export function beginDayEndPhase(
   G: TragedyGameState,
   events: { setPhase: (phase: string) => void },
@@ -197,11 +216,19 @@ export function beginDayEndPhase(
     return;
   }
 
-  if (G.v1.settings.autoResolve) {
+  const automaticFirstSteps = G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps';
+  if (automaticFirstSteps) {
+    settleFirstStepsSerialKiller(G);
+    if (G.v1.loopLost || G.v1.protagonistKilled) {
+      events.setPhase('loop_end_check');
+      return;
+    }
+  } else if (G.v1.settings.autoResolve) {
     manualPrompt(G, 'day_end');
   }
 
-  const pending = buildPendingAbilitiesForTiming(G, 'day_end', 'day_end');
+  // The same ability must not be offered again if its automatic effect was prevented.
+  const pending = buildPendingAbilitiesForTiming(G, 'day_end', 'day_end', automaticFirstSteps);
   const mandatory = pending.filter(ability => ability.mandatory);
   queuePendingAbilities(G, mandatory.length > 0 ? mandatory : pending, 'day_end');
 }
