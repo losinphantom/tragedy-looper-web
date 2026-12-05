@@ -7,6 +7,7 @@ import { getEffectiveRoleId } from './ahrEffectiveRoles';
 import { getMovementDestination } from '../data/boardGraph';
 import { getCard, getCardLabel } from '../data/cardService';
 import { getActionDeckIdsForSeat } from '../playerConfig';
+import { getPublicIncidentHistory } from '../runtime/incidentSchedule';
 
 export function getClassRepRecoverableCards(G: TragedyGameState) {
   const decks = getActionDeckIdsForSeat(G, G.v1.leader);
@@ -800,10 +801,11 @@ export function buildGenericGoodwillTargetSlots(
     }
     case 'deity_gw3':
     case 'police_gw4': {
-      const incidentHistory = (G.v1.loopState.incidentHistory || [])
-        .filter((entry) => ruleId !== 'police_gw4' || (entry.loop === G.loopIndex && !entry.wasImmune));
+      const incidentHistory = ruleId === 'police_gw4'
+        ? getPublicIncidentHistory(G).filter(entry => entry.loop === G.loopIndex && !entry.wasImmune)
+        : (G.v1.loopState.incidentHistory || []);
       const eligibleChoices = incidentHistory.map((entry) => ({
-        id: `${entry.day}_${entry.incidentId}`,
+        id: ruleId === 'police_gw4' && entry.occurrenceId ? entry.occurrenceId : `${entry.day}_${entry.incidentId}`,
         label: `D${entry.day} ${entry.incidentId}`,
       }));
       if (eligibleChoices.length === 0 && ruleId === 'deity_gw3') {

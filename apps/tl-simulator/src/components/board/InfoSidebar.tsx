@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { getCharLabel, t } from './boardHelpers';
 import { findIncidentById, TRAGEDY_SETS } from '@tragedy/domain';
-import { buildPublicHistoryProjection, buildSeatHistoryProjection, type TimelineFact } from '@tragedy/game-logic';
+import { buildIncidentInstanceKey, buildPublicHistoryProjection, buildSeatHistoryProjection, type TimelineFact } from '@tragedy/game-logic';
 import type { AbilityPanelViewModel, ModuleSurfaceTone, ModuleSurfaceViewModel, GoodwillPanelViewModel, IncidentPanelViewModel, ButterflyChoicePanelViewModel, LoopResultPanelViewModel } from './runtimeInteractionView';
 import { PublicInteractionPanels } from './sidebar/PublicInteractionPanels';
 import { type SidebarInteractionMoves } from './sidebar/sidebarInteractionHelpers';
@@ -33,7 +33,7 @@ export interface SidebarGameState {
   v1: {
     activePlots: string[];
     scheduledIncidents: { day: number; incidentId: string }[];
-    incidentHistory?: Array<{ loop: number; day: number; incidentId: string; wasImmune: boolean }>;
+    incidentHistory?: Array<{ loop: number; day: number; incidentId: string; wasImmune: boolean; occurrenceId?: string }>;
     timeline?: {
       facts: TimelineFact[];
     };
@@ -316,17 +316,24 @@ export const InfoSidebar: React.FC<InfoSidebarProps> = ({
                   const isToday = day === G.day;
                   const historyForDay = (G.v1.incidentHistory || []).filter(h => h.day === day);
 
-                  const getIncidentStyle = (incidentId: string): string => {
+                  const findHistory = (incidentId: string, scheduleIndex: number) => {
+                    const priorCount = incidents.slice(0, scheduleIndex).filter(i => i.incidentId === incidentId).length;
+                    const key = buildIncidentInstanceKey(day, incidentId, priorCount);
+                    return historyForDay.find(h => h.occurrenceId === key
+                      || (!h.occurrenceId && priorCount === 0 && h.incidentId === incidentId));
+                  };
+
+                  const getIncidentStyle = (incidentId: string, index: number): string => {
                     if (isToday) return 'text-gold-300 drop-shadow-md';
                     if (!isPast) return 'text-rose-400';
-                    const record = historyForDay.find(h => h.incidentId === incidentId);
+                    const record = findHistory(incidentId, index);
                     if (record && !record.wasImmune) return 'text-blood-400 line-through decoration-black decoration-2';
                     return 'text-slate-500 line-through decoration-slate-600/60 decoration-2';
                   };
 
-                  const getStatusLabel = (incidentId: string): string | null => {
+                  const getStatusLabel = (incidentId: string, index: number): string | null => {
                     if (!isPast) return null;
-                    const record = historyForDay.find(h => h.incidentId === incidentId);
+                    const record = findHistory(incidentId, index);
                     if (record && !record.wasImmune) return '已发生';
                     return null;
                   };
@@ -341,10 +348,10 @@ export const InfoSidebar: React.FC<InfoSidebarProps> = ({
                         {incidents.length > 0 ? (
                           <div className="flex flex-col">
                             {incidents.map((incident, index) => {
-                              const statusLabel = getStatusLabel(incident.incidentId);
+                              const statusLabel = getStatusLabel(incident.incidentId, index);
                               return (
                                 <div key={`${day}:${incident.incidentId}:${index}`} className={`${index > 0 ? 'mt-1' : ''}`}>
-                                  <span className={`font-bold font-serif text-sm tracking-wide leading-tight ${getIncidentStyle(incident.incidentId)}`}>
+                                  <span className={`font-bold font-serif text-sm tracking-wide leading-tight ${getIncidentStyle(incident.incidentId, index)}`}>
                                     {findIncidentById(incident.incidentId)?.label?.['zh-CN'] || t(incident.incidentId)}
                                   </span>
                                   {statusLabel && (

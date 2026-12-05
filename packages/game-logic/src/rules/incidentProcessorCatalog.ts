@@ -222,7 +222,9 @@ export const incidentProcessors: RuleProcessor[] = [
       if (!hospital) return;
 
       if (getToken(hospital, 'intrigue') < 1) {
-        ctx.G.publicLog.push('📋 医院恐惧事件发生但没有现象');
+        ctx.G.publicLog.push(ctx.G.scriptOpen?.tragedySetId === 'midnight_zone'
+          ? '📋 事件发生但没有现象'
+          : '📋 医院恐惧事件发生但没有现象');
         return;
       }
 
@@ -903,7 +905,7 @@ const mzIncidentProcessors: RuleProcessor[] = [
       const culpritId = ctx.incident!.culpritId;
       const startLoc = CHARACTERS[culpritId as keyof typeof CHARACTERS]?.startingLocations?.[0];
       if (!startLoc) {
-        ctx.G.publicLog.push('📋 伪造事件发生但无现象');
+        ctx.G.publicLog.push('📋 事件发生但没有现象');
         return;
       }
       const locIntrigue = getToken(ctx.G.v1.locations[startLoc], 'intrigue');
@@ -911,7 +913,7 @@ const mzIncidentProcessors: RuleProcessor[] = [
         triggerProtagonistDeath(ctx.G, `伪造事件：${cn(culpritId)} 初始区域密谋≥2`);
         ctx.G.fullLog.push(`[事件] 伪造事件：${cn(culpritId)} 初始区域(${startLoc}) 密谋=${locIntrigue}≥2，主人公死亡`);
       } else {
-        ctx.G.publicLog.push('📋 伪造事件发生但无现象');
+        ctx.G.publicLog.push('📋 事件发生但没有现象');
         ctx.G.fullLog.push(`[事件] 伪造事件：${cn(culpritId)} 初始区域(${startLoc}) 密谋=${locIntrigue}<2，无现象`);
       }
     },

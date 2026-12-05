@@ -1,10 +1,11 @@
+import { getIncidentById, projectOpenIncident } from '@tragedy/domain';
 import type { TargetSlot, TragedyGameState } from '../../../game';
 import {
   noGoodwillTargets,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { buildIncidentTargetSlots } from '../../../runtime/incidents';
-import { resolveTimingWindow } from '../../../ruleEngine';
+import { getProcessor, resolveTimingWindow } from '../../../ruleEngine';
 import { markWorldShiftThisDay } from '../../ahrWorldShift';
 import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
@@ -21,7 +22,7 @@ function buildAiGoodwillIncidentChoiceId(
 }
 
 function getAiGoodwillIncidentChoices(G: TragedyGameState): AiGoodwillIncidentChoice[] {
-  return (G.v1.scheduledIncidents || []).map((scheduledIncident, index) => ({
+  return (G.v1.scheduledIncidents || []).map(projectOpenIncident).map((scheduledIncident, index) => ({
     choiceId: buildAiGoodwillIncidentChoiceId(scheduledIncident, index),
     scheduledIncident,
   }));
@@ -138,19 +139,22 @@ export const aiGoodwillHandlers: GoodwillHandlerRegistry = {
       incidentChoice.choiceId,
       selectedTargets,
     );
-    const resolution = resolveTimingWindow(
-      G,
-      'incident_resolve',
-      {
-        day: incidentChoice.scheduledIncident.day,
-        incidentId: incidentChoice.scheduledIncident.incidentId,
-        culpritId: charId,
-      },
-      incidentSelections,
-    );
+    const incident = { ...incidentChoice.scheduledIncident, culpritId: charId };
+    let executed: boolean;
+    if (G.scriptOpen?.tragedySetId === 'midnight_zone') {
+      // The borrowed effect need not be on the actual schedule or belong to this set.
+      // Only an incident defined in Midnight Zone is a valid effect.
+      const rule = getIncidentById('midnight_zone', incident.incidentId)?.rules[0];
+      const processor = rule ? getProcessor(rule.id) : undefined;
+      const context = { G, timing: 'incident_resolve', incident, selectedTargets: incidentSelections };
+      executed = processor?.check(context).triggered ?? false;
+      if (executed) processor?.execute(context);
+    } else {
+      executed = resolveTimingWindow(G, 'incident_resolve', incident, incidentSelections).executed.length > 0;
+    }
 
     G.publicLog.push(`📋 ${charId}（A.I.）使用友好能力：模拟 ${incidentChoice.scheduledIncident.incidentId}`);
-    if (resolution.executed.length === 0) {
+    if (!executed) {
       G.fullLog.push(`[友好能力] A.I. ${charId} 模拟 ${incidentChoice.scheduledIncident.incidentId}，但没有可执行现象`);
     }
     if (isOncePerLoopCharacterGoodwillAbility(charId, 'ai_gw3')) {

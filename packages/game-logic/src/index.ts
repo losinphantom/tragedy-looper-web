@@ -162,7 +162,7 @@ export type {
   PhaseAdvanceDecision,
   PhaseAdvanceTheme,
 } from './phaseAdvancePolicy';
-export { loadScript, getScriptPlayability } from './scriptLoader';
+export { buildIncidentInstanceKey, loadScript, getScriptPlayability } from './scriptLoader';
 export type { ScriptSetupResult, ScriptPlayability } from './scriptLoader';
 export { resolveAllCards } from './action-cards/cardResolver';
 export type { PlayedCard, ResolutionEffect } from './action-cards/cardResolver';

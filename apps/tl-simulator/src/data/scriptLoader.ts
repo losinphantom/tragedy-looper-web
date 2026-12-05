@@ -15,7 +15,7 @@ import type { LocationId } from './boardGraph';
 import { ALL_LOCATIONS } from './boardGraph';
 
 // ── Character starting locations (mapped from domain) ────────────────────
-import { CHARACTERS } from '@tragedy/domain';
+import { CHARACTERS, projectOpenIncident } from '@tragedy/domain';
 
 // ── Script → Game State ──────────────────────────────────────────────────────
 
@@ -86,10 +86,7 @@ export function loadScript(script: ScriptDef): ScriptSetupResult {
     loops: script.loops,
     daysPerLoop: script.daysPerLoop,
     specialRules: script.specialRules,
-    incidentSchedule: script.incidents.map((inc) => ({
-      day: inc.day,
-      incidentId: inc.incidentId,
-    })),
+    incidentSchedule: script.incidents.map(projectOpenIncident),
   };
 
   // ── Secret script view (mastermind only) ──

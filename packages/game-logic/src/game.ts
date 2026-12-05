@@ -12,8 +12,8 @@
  *   outside the public action-card resolution phase.
  */
 
-import type { MatchState, ScriptDef } from '@tragedy/domain';
-import { createInitialMatchState } from '@tragedy/domain';
+import type { MatchState, ScheduledIncident, ScriptDef } from '@tragedy/domain';
+import { createInitialMatchState, projectOpenIncident } from '@tragedy/domain';
 import type { Game } from 'boardgame.io';
 import { moves } from './moves';
 import { usesPairedFinalGuesses } from './finalGuessPolicy';
@@ -23,6 +23,7 @@ import type { CardResolveImmunity, PlayedCard } from './action-cards/cardResolve
 import type { TimelineState } from './timeline/factSchema';
 import { createInitialTimelineState } from './timeline/factWriter';
 import { projectTimelineForViewer } from './timeline/viewerFactProjection';
+import { buildIncidentOccurrenceViews, getPublicIncidentHistory } from './runtime/incidentSchedule';
 import type { TokenBag } from './utils/tokenHelpers';
 
 // ── Character runtime state ──────────────────────────────────────────────────
@@ -43,6 +44,7 @@ export interface IncidentRecord {
   incidentId: string;
   culpritId: string;
   wasImmune: boolean;
+  occurrenceId?: string;
 }
 
 // ── Loop-scoped tracking ─────────────────────────────────────────────────────
@@ -241,8 +243,8 @@ export interface TragedyGameState extends MatchState {
     locations: Record<string, { tokens: TokenBag; exCardCount?: number }>;
     playedCards: PlayedCard[];
 
-    /** Scheduled incidents — PUBLIC view (no culprit info) */
-    scheduledIncidents: Array<{ day: number; incidentId: string }>;
+    /** Authoritative incident schedule; protagonist views receive only open names */
+    scheduledIncidents: ScheduledIncident[];
 
     /** Which players have declared ready (indexed by seat '0'..'3') */
     readyPlayers: Record<string, boolean>;
@@ -515,6 +517,9 @@ export const TragedyLooper: Game<TragedyGameState> = {
 
   moves: {
     ...moves,
+    selectScript: { move: moves.selectScript, redact: true, client: false },
+    setIncidentCulprit: { move: moves.setIncidentCulprit, redact: true },
+    resolveIncident: { move: moves.resolveIncident, redact: true, client: false },
     playCard: { move: moves.playCard, redact: true },
     advancePhase: { move: moves.advancePhase, redact: true },
     confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
@@ -553,6 +558,7 @@ function filterForPlayer(
     && G.v1.exCardAssignment?.[viewerSeat] === 'C';
   const isLeader = viewerSeat === G.v1.leader;
   const pendingInteractions = G.v1.pendingInteractions || [];
+  const occurrenceViews = isMastermind ? null : buildIncidentOccurrenceViews(G.v1.scheduledIncidents);
 
   const redactInteractionForPublic = (
     interaction: TragedyGameState['v1']['pendingInteractions'][number],
@@ -580,8 +586,11 @@ function filterForPlayer(
     }
 
     if (interaction.kind === 'incident_resolution') {
+      const open = occurrenceViews?.get(interaction.sourceId ?? '');
       return {
         ...interaction,
+        id: open ? `incident:${open.id}` : interaction.id,
+        incidentId: open?.incidentId ?? interaction.incidentId,
         actorSeat: '0',
         sourceId: undefined,
         culpritId: '',
@@ -639,13 +648,10 @@ function filterForPlayer(
   };
 
   const filteredPendingInteractions = selectPublicInteractions();
+  const activeInteraction = pendingInteractions.find(item => item.id === G.v1.activeInteractionId);
   const filteredActiveInteractionId = isMastermind
     ? G.v1.activeInteractionId
-    : filteredPendingInteractions.some(
-        (interaction) => interaction.id === G.v1.activeInteractionId,
-      )
-      ? G.v1.activeInteractionId
-      : null;
+    : activeInteraction ? redactInteractionForPublic(activeInteraction)?.id ?? null : null;
   const filteredTimeline = projectTimelineForViewer(G.v1.timeline, viewerSeat);
 
   // ── seatHands 隔离：每个 seat 只看自己的手牌 ──
@@ -670,7 +676,11 @@ function filterForPlayer(
         revealedRules: G.v1.loopState.revealedRules || [],
         revealedIncidentCulprits: G.v1.loopState.revealedIncidentCulprits || {},
         triggeredIncidents: G.v1.loopState.triggeredIncidents,
-        incidentHistory: (G.v1.loopState.incidentHistory || []).map(h => ({ ...h, culpritId: '' })),
+        incidentHistory: getPublicIncidentHistory(G).map(({ occurrenceId, ...entry }) => ({
+          ...entry,
+          ...(occurrenceId ? { occurrenceId } : {}),
+          culpritId: '',
+        })),
         abilityUsage: {},
         butterflyEffectTriggered: false,   // plot 内部，主角不可见
         lastLoopGoodwillChars: [],          // plot 内部，主角不可见
@@ -715,6 +725,8 @@ function filterForPlayer(
       originalRoles: isMastermind ? G.v1.originalRoles : {},
       revealedRoleMemory: isMastermind ? G.v1.revealedRoleMemory : {},
       incidentCulprits: isMastermind ? G.v1.incidentCulprits : {},
+      currentScriptId: isMastermind ? G.v1.currentScriptId : null,
+      scheduledIncidents: isMastermind ? G.v1.scheduledIncidents : (G.v1.scheduledIncidents || []).map(projectOpenIncident),
       activePlots: isMastermind ? G.v1.activePlots : [],
       // activeRuleDefinitions 含 source:plot:XXX 会泄漏阴谋信息
       activeRuleDefinitions: isMastermind ? G.v1.activeRuleDefinitions : [],

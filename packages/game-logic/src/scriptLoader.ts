@@ -11,11 +11,12 @@
  *   by playerView for all non-Mastermind clients.
  */
 
-import type { ScriptDef, LocalizedScriptDef, SecretScriptView } from '@tragedy/domain';
+import type { ScriptDef, LocalizedScriptDef, ScheduledIncident, SecretScriptView } from '@tragedy/domain';
 import type { TragedyGameState, LoopState } from './game';
 import { buildMastermindDeck, buildProtagonistDeck } from './data/cardService';
 import type { LocationId } from './data/boardGraph';
 import { ALL_LOCATIONS } from './data/boardGraph';
+import { buildIncidentInstanceKey } from './runtime/incidentSchedule';
 import { createEmptyTokenBag } from './utils/tokenHelpers';
 import {
   classifyContentPackage,
@@ -24,7 +25,7 @@ import {
 } from './contentPackageCompliance';
 
 // ── Character starting locations (mapped from domain) ────────────────────
-import { CHARACTERS, WM_PLOTS } from '@tragedy/domain';
+import { CHARACTERS, WM_PLOTS, projectOpenIncident } from '@tragedy/domain';
 
 // ── Type helper: accept both plain and localized script definitions ────
 type AnyScriptDef = ScriptDef | LocalizedScriptDef;
@@ -37,7 +38,7 @@ export interface ScriptSetupResult {
   characters: TragedyGameState['v1']['characters'];
   locations: TragedyGameState['v1']['locations'];
   seatHands: Record<string, string[]>;
-  scheduledIncidents: Array<{ day: number; incidentId: string }>;
+  scheduledIncidents: ScheduledIncident[];
   hiddenRoles: Record<string, string>;
   ahrVariableRoles: Record<string, { frontRoleId: string; backRoleId: string }>;
   incidentCulprits: Record<string, string>;
@@ -160,10 +161,13 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
     communicatedCharacters: [],
   };
 
-  // ── Incident schedule (Public, NO culprits — security boundary) ──
+  // ── Authoritative incident schedule (no culprits; may carry a public disguise) ──
   const scheduledIncidents = script.incidents.map((inc) => ({
     day: inc.day,
     incidentId: inc.incidentId,
+    ...(script.tragedySetId === 'midnight_zone' && inc.incidentId === 'forged_incident' && inc.publicIncidentId
+      ? { publicIncidentId: inc.publicIncidentId }
+      : {}),
   }));
 
   // ── Open script view (visible to all) ──
@@ -177,7 +181,7 @@ export function loadScript(script: AnyScriptDef): ScriptSetupResult {
     moduleSpecialRules,
     contentPackageStatus: contentPackageCompliance.status,
     contentPackageReasonCodes: contentPackageCompliance.reasons.map(reason => reason.reasonCode),
-    incidentSchedule: scheduledIncidents,
+    incidentSchedule: scheduledIncidents.map(projectOpenIncident),
   };
 
   // ── Secret script view (mastermind only) ──
@@ -232,15 +236,7 @@ import {
   type ManifestResourceScope,
 } from './rules/moduleAssemblyResolver';
 
-export function buildIncidentInstanceKey(
-  day: number,
-  incidentId: string,
-  occurrenceIndex: number,
-): string {
-  return occurrenceIndex > 0
-    ? `${day}_${incidentId}_${occurrenceIndex}`
-    : `${day}_${incidentId}`;
-}
+export { buildIncidentInstanceKey } from './runtime/incidentSchedule';
 
 /**
  * 根据剧本的 activePlots / hiddenRoles / incidents 从 domain 层

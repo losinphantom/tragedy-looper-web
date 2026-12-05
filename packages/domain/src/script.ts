@@ -35,6 +35,17 @@ export type OpenScriptView<
   }>;
 };
 
+export type ScheduledIncident = {
+  day: number;
+  incidentId: string;
+  /** Midnight Zone Fake Incident's printed name on the open sheet. */
+  publicIncidentId?: string;
+};
+
+export function projectOpenIncident(incident: ScheduledIncident): { day: number; incidentId: string } {
+  return { day: incident.day, incidentId: incident.publicIncidentId ?? incident.incidentId };
+}
+
 export type SecretScriptView = {
   mainPlotId: string;
   /** Authored alternate main plot; never included in the open script view. */
@@ -50,11 +61,7 @@ export type SecretScriptView = {
     /** Scenario exception: place this character when Final Guess starts, even if not yet due. */
     appearsInFinalGuess?: boolean;
   }>;
-  incidents: Array<{
-    day: number;
-    incidentId: string;
-    culpritCharacterId: string;
-  }>;
+  incidents: Array<ScheduledIncident & { culpritCharacterId: string }>;
 };
 
 export type ScriptDef<
@@ -84,11 +91,7 @@ export type ScriptDef<
     /** Scenario exception: place this character when Final Guess starts, even if not yet due. */
     appearsInFinalGuess?: boolean;
   }>;
-  incidents: Array<{
-    day: number;
-    incidentId: string;
-    culpritCharacterId: string;
-  }>;
+  incidents: Array<ScheduledIncident & { culpritCharacterId: string }>;
 };
 
 export type ScriptContentRecord = {

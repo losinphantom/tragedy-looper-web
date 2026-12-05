@@ -60,6 +60,7 @@ import { markWorldShiftThisDay } from './rules/ahrWorldShift';
 import { applyModuleLoopResultEffects, runModuleLifecycle } from './rules/moduleLifecycle';
 
 import { buildIncidentTargetSlots } from './runtime/incidents';
+import { buildIncidentOccurrenceViews } from './runtime/incidentSchedule';
 import { canCharacterMoveBetween } from './runtime/movementRestrictions';
 import {
   buildGoodwillInteraction,
@@ -628,16 +629,10 @@ const selectScript: Move<TragedyGameState> = ({ G, ctx, events, playerID }, scri
     phase: ctx.phase || undefined,
     phaseStep: 'select-script',
     operation: 'select_script',
-    summary: `剧本已选定：${scriptId}`,
+    summary: '剧本已选定',
     visibility: createPublicTimelineVisibility(),
     compatibility: { publicLog: ['📜 剧本已选定'] },
     changes: [{
-      targetType: 'global',
-      targetId: 'script',
-      field: 'currentScriptId',
-      previousValue: previousScriptId,
-      nextValue: scriptId,
-    }, {
       targetType: 'global',
       targetId: 'settings',
       field: 'autoResolve',
@@ -653,8 +648,15 @@ const selectScript: Move<TragedyGameState> = ({ G, ctx, events, playerID }, scri
     phase: ctx.phase || undefined,
     phaseStep: 'select-script-diagnostics',
     operation: 'select_script_diagnostics',
-    summary: '剧本接入诊断',
+    summary: `剧本已选定：${scriptId}`,
     visibility: createMastermindTimelineVisibility(),
+    changes: [{
+      targetType: 'global',
+      targetId: 'script',
+      field: 'currentScriptId',
+      previousValue: previousScriptId,
+      nextValue: scriptId,
+    }],
     compatibility: {
       fullLog: [
         ...(!runtimeCapability.canAutoResolve
@@ -3093,7 +3095,9 @@ function settleIncident(
   declaredTrigger: boolean | undefined,
   selectedTargets?: Record<string, string>,
 ): typeof INVALID_MOVE | 'awaiting_incident_choice' | void {
-  const flowId = `incident:${incident.id}`;
+  const open = buildIncidentOccurrenceViews(G.v1.scheduledIncidents).get(incident.id);
+  const flowId = `incident:${open?.id ?? incident.id}`;
+  const announcement = { ...incident, incidentId: open?.incidentId ?? incident.incidentId };
   const automatic = declaredTrigger === undefined;
   const source = {
     system: automatic ? 'phase' as const : 'move' as const,
@@ -3212,7 +3216,8 @@ function settleIncident(
       day: incident.day,
       incidentId: incident.incidentId,
       culpritId: incident.culpritId,
-      wasImmune: isImmune
+      wasImmune: isImmune,
+      occurrenceId: incident.id,
     });
 
     if (incident.incidentId === 'butterfly_effect') {
@@ -3241,7 +3246,7 @@ function settleIncident(
           changes: [],
           metadata: buildTimelineCompatibilityMetadata({
             publicLog: ['🦋 蝴蝶效应：等待剧作家选择指示物种类'],
-            eventLogs: buildIncidentAnnouncementEventLogs(G, incident, true, usedSelections),
+            eventLogs: buildIncidentAnnouncementEventLogs(G, announcement, true, usedSelections),
           }),
         },
         gameTime: {
@@ -3295,7 +3300,7 @@ function settleIncident(
         changes: [],
         metadata: buildTimelineCompatibilityMetadata({
           publicLog: ['⚡ 事件发生了！'],
-          eventLogs: buildIncidentAnnouncementEventLogs(G, incident, true, usedSelections),
+          eventLogs: buildIncidentAnnouncementEventLogs(G, announcement, true, usedSelections),
         }),
       },
       gameTime: {
@@ -3350,7 +3355,7 @@ function settleIncident(
           publicLog: [PUBLIC_INCIDENT_NOT_TRIGGERED],
           eventLogs: buildIncidentAnnouncementEventLogs(
             G,
-            incident,
+            announcement,
             false,
             usedSelections,
           ),

@@ -93,6 +93,12 @@ const ROLE_ALIAS_MAP_BY_SET: Record<string, Record<string, string>> = {
 };
 
 const INCIDENT_ALIAS_MAP_BY_SET: Record<string, Record<string, string>> = {
+  midnight_zone: {
+    fake_incident: 'forged_incident',
+    uproar: 'riot',
+    breakthrough: 'breaking_the_board',
+    conspiracies: 'conspiracy_activity',
+  },
   mystery_circle: {
     bestial_murder: 'bizarre_murder',
     the_silver_bullet: 'silver_bullet',
@@ -495,8 +501,8 @@ export interface RawScript {
     appearsOnDay?: number;
     appearsInFinalGuess?: boolean;
   }>;
-  incidents?: Array<{ day: number; incident: string; culprit: string }>;
-  scheduledEvents?: Array<{ day: number; event?: string; incident?: string; culprit?: string; character?: string }>;
+  incidents?: Array<{ day: number; incident: string; publicIncident?: string; culprit: string }>;
+  scheduledEvents?: Array<{ day: number; event?: string; incident?: string; publicIncident?: string; culprit?: string; character?: string }>;
   // 来源标记（运行时注入）
   _source?: string;
 }
@@ -539,13 +545,20 @@ export function convertRawScript(raw: RawScript, fallbackId: string): ConvertedR
   }));
 
   // 事件列表：合并 incidents 和 scheduledEvents
-  const incidents: Array<{ day: number; incidentId: string; culpritCharacterId: string }> = [];
+  const incidents: ScriptDef['incidents'] = [];
+  const eventOccurrences: ScriptDef['incidents'] = [];
+  const openName = (type: string, name?: string) =>
+    tragedySetId === 'midnight_zone' && type === 'forged_incident' && name
+      ? { publicIncidentId: resolveIncidentId(name, tragedySetId) }
+      : {};
 
   if (raw.incidents) {
     for (const inc of raw.incidents) {
+      const incidentId = resolveIncidentId(inc.incident, tragedySetId);
       incidents.push({
         day: inc.day,
-        incidentId: resolveIncidentId(inc.incident, tragedySetId),
+        incidentId,
+        ...openName(incidentId, inc.publicIncident),
         culpritCharacterId: resolveCharId(inc.culprit),
       });
     }
@@ -556,25 +569,35 @@ export function convertRawScript(raw: RawScript, fallbackId: string): ConvertedR
       const incEnum = evt.incident ?? evt.event ?? '';
       const culpritEnum = evt.culprit ?? evt.character ?? '';
       if (incEnum) {
-        incidents.push({
+        const incidentId = resolveIncidentId(incEnum, tragedySetId);
+        eventOccurrences.push({
           day: evt.day,
-          incidentId: resolveIncidentId(incEnum, tragedySetId),
+          incidentId,
+          ...openName(incidentId, evt.publicIncident),
           culpritCharacterId: resolveCharId(culpritEnum),
         });
       }
     }
   }
 
-  // 去重：按 (day, incidentId) 去重，优先保留有 culpritCharacterId 的记录
-  const deduped = new Map<string, typeof incidents[0]>();
-  for (const inc of incidents) {
-    const key = `${inc.day}::${inc.incidentId}`;
-    const existing = deduped.get(key);
-    if (!existing || (!existing.culpritCharacterId && inc.culpritCharacterId)) {
-      deduped.set(key, inc);
+  // The two source fields can repeat the same occurrence. Match the nth entry
+  // for a given day and type across fields, not all entries with that type.
+  const byOccurrence = new Map<string, (typeof incidents)[number]>();
+  for (const entries of [incidents, eventOccurrences]) {
+    const counts = new Map<string, number>();
+    for (const entry of entries) {
+      const type = `${entry.day}::${entry.incidentId}`;
+      const index = counts.get(type) ?? 0;
+      counts.set(type, index + 1);
+      const key = `${type}::${index}`;
+      const existing = byOccurrence.get(key);
+      byOccurrence.set(key, existing ? {
+        ...entry,
+        ...existing,
+        culpritCharacterId: existing.culpritCharacterId || entry.culpritCharacterId,
+      } : entry);
     }
   }
-  const dedupedIncidents = [...deduped.values()];
 
   return {
     id,
@@ -588,7 +611,7 @@ export function convertRawScript(raw: RawScript, fallbackId: string): ConvertedR
     ...(alternateMainPlotId ? { alternateMainPlotId } : {}),
     subplotIds,
     cast,
-    incidents: dedupedIncidents,
+    incidents: [...byOccurrence.values()],
     _source: raw._source,
     _difficulty: raw.difficulty,
   };

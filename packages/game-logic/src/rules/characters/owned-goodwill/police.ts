@@ -3,6 +3,7 @@ import {
   goodwillTargets,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
+import { getPublicIncidentHistory } from '../../../runtime/incidentSchedule';
 import { addToken } from '../../../utils/tokenHelpers';
 import { markWorldShiftThisDay } from '../../ahrWorldShift';
 import { getPoliceGuardTargetIds } from '../../moduleInteractionBuilders';
@@ -11,17 +12,17 @@ import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 export const policeGoodwillHandlers: GoodwillHandlerRegistry = {
   police_gw4: ({ G, charId, selectedTargets }) => {
-    const validIncidents = (G.v1.loopState.incidentHistory || [])
+    const validIncidents = getPublicIncidentHistory(G)
       .filter(inc => inc.loop === G.loopIndex && !inc.wasImmune);
 
     if (validIncidents.length > 0) {
       // FAQ 对齐：队长可选择公开哪个事件
-      const incidentIds = validIncidents.map(inc => `${inc.day}_${inc.incidentId}`);
+      const incidentIds = validIncidents.map(inc => inc.occurrenceId ?? `${inc.day}_${inc.incidentId}`);
       const selectedEvent = resolveTarget('event', incidentIds, selectedTargets);
-      const inc = validIncidents.find(i => `${i.day}_${i.incidentId}` === selectedEvent) ?? validIncidents[0];
+      const inc = validIncidents.find(i => (i.occurrenceId ?? `${i.day}_${i.incidentId}`) === selectedEvent) ?? validIncidents[0];
       const revealedIncidentCulprits = G.v1.loopState.revealedIncidentCulprits
         || (G.v1.loopState.revealedIncidentCulprits = {});
-      const key = `${inc.day}_${inc.incidentId}`;
+      const key = inc.occurrenceId ?? `${inc.day}_${inc.incidentId}`;
       revealedIncidentCulprits[key] = inc.culpritId;
       G.publicLog.push(`📋 ${charId}（刑警）使用友好能力：公开第${inc.day}天事件当事人 ${inc.culpritId}（${inc.incidentId}）`);
     } else {

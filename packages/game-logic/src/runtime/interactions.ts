@@ -1,3 +1,4 @@
+import { buildIncidentOccurrenceViews } from './incidentSchedule';
 import type {
   PendingIncident,
   GoodwillInteractionState,
@@ -290,6 +291,20 @@ function recordInteractionFacts(
   nextInteractions = nextInteractions.filter(isJournaled);
   const previousMap = new Map(previousInteractions.map(interaction => [interaction.id, interaction]));
   const nextMap = new Map(nextInteractions.map(interaction => [interaction.id, interaction]));
+  const occurrenceViews = buildIncidentOccurrenceViews(G.v1.scheduledIncidents);
+  const publicInteractionId = (id: string | null) => {
+    if (!id?.startsWith('incident:')) return id;
+    const open = occurrenceViews.get(id.slice('incident:'.length));
+    return open ? `incident:${open.id}` : id;
+  };
+  const activeIds = (interaction: RuntimeInteraction) => interaction.kind === 'incident_resolution'
+    || interaction.kind === 'mastermind_ability' ? {
+      activeInteractionId: nextActiveInteractionId,
+      previousActiveInteractionId,
+    } : {
+      activeInteractionId: publicInteractionId(nextActiveInteractionId),
+      previousActiveInteractionId: publicInteractionId(previousActiveInteractionId),
+    };
   const facts: Parameters<typeof appendProjectedTimelineFacts>[1] = [
     ...nextInteractions.flatMap((interaction) => {
       const previous = previousMap.get(interaction.id);
@@ -322,8 +337,7 @@ function recordInteractionFacts(
           description: interaction.description,
           snapshot: interaction,
           metadata: {
-            activeInteractionId: nextActiveInteractionId,
-            previousActiveInteractionId,
+            ...activeIds(interaction),
             changes: toTimelineJsonValue(changes),
           },
         },
@@ -352,8 +366,7 @@ function recordInteractionFacts(
           description: interaction.description,
           snapshot: interaction,
           metadata: {
-            activeInteractionId: nextActiveInteractionId,
-            previousActiveInteractionId,
+            ...activeIds(interaction),
           },
         },
         gameTime: {
