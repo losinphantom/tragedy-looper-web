@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { buildAnimationHistoryProjection, type LegacyEventLogEntry } from '@tragedy/game-logic';
 import type { TragedyGameState } from '../../game/game';
 import type { AnimationEvent } from './animationEvents';
@@ -138,85 +138,25 @@ export const AnimationProvider: React.FC<{
   children: React.ReactNode;
   currentG: TragedyGameState;
 }> = ({ children, currentG }) => {
-  const [queue, setQueue] = useState<AnimationEvent[]>([]);
-  const [currentAnimation, setCurrentAnimation] = useState<AnimationEvent | null>(null);
+  // The active animation is the head of the same list that receives new work.
+  const [playback, setPlayback] = useState<AnimationEvent[]>([]);
   const [displayedG, setDisplayedG] = useState<TragedyGameState>(currentG);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const isAnimatingRef = useRef(false);
-  const currentAnimationRef = useRef<AnimationEvent | null>(null);
-  const queueRef = useRef<AnimationEvent[]>([]);
-
-  // Keep ref in sync
-  useEffect(() => {
-    isAnimatingRef.current = isAnimating;
-  }, [isAnimating]);
-
-  useEffect(() => {
-    currentAnimationRef.current = currentAnimation;
-  }, [currentAnimation]);
-
-  useEffect(() => {
-    queueRef.current = queue;
-  }, [queue]);
-
+  const currentAnimation = playback[0] ?? null;
+  const queuedAnimations = playback.slice(1);
+  const isAnimating = currentAnimation !== null;
   const prevGRef = useRef<TragedyGameState>(currentG);
-  const currentGRef = useRef<TragedyGameState>(currentG);
-  currentGRef.current = currentG;
-
-  // Playback engine — 使用 ref 管理 timer 避免 effect cleanup 竞态
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealedCardsByTargetRef = useRef<Map<string, OverlayPlayedCard[]>>(new Map());
 
-  // processNextRef 用 ref 持有最新引用，避免 setTimeout 内闭包捕获旧函数
-  const processNextRef = useRef<() => void>(() => {});
-
-  const processNext = useCallback(() => {
-    setQueue(prevQueue => {
-      if (prevQueue.length === 0) return prevQueue;
-      const [nextAnim, ...rest] = prevQueue;
-
-      setCurrentAnimation(nextAnim);
-      setIsAnimating(true);
-
-      // 清理之前的 timer（安全）
-      if (timerRef.current) clearTimeout(timerRef.current);
-
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        if (nextAnim.onComplete) nextAnim.onComplete();
-        setCurrentAnimation(null);
-
-        // 还有剩余帧？通过 ref 调用最新版本的 processNext
-        if (rest.length > 0) {
-          requestAnimationFrame(() => processNextRef.current());
-        } else {
-          // 队列耗尽，同步到最终状态
-          setIsAnimating(false);
-          setDisplayedG(currentGRef.current);
-        }
-      }, nextAnim.durationMs);
-
-      return rest;
-    });
-  }, []);
-
-  // 保持 ref 指向最新 processNext
-  processNextRef.current = processNext;
-
-  // 当 queue 有新内容且当前没动画播放时，启动处理
   useEffect(() => {
-    if (!currentAnimation && queue.length > 0) {
-      processNext();
-    }
-  }, [queue.length, currentAnimation]);
-
-  // 安全兜底：当没有动画在播且队列为空，确保 isAnimating 被重置
-  useEffect(() => {
-    if (!currentAnimation && (queue.length === 0) && isAnimating) {
-      setIsAnimating(false);
-      setDisplayedG(currentG);
-    }
-  }, [currentAnimation, queue.length, isAnimating, currentG]);
+    if (!currentAnimation) return;
+    const timer = setTimeout(() => {
+      currentAnimation.onComplete?.();
+      // Remove just the completed head from the latest list. New entries may
+      // have been appended while it ran, and must play before showing live G.
+      setPlayback(frames => frames.slice(1));
+    }, currentAnimation.durationMs);
+    return () => clearTimeout(timer);
+  }, [currentAnimation]);
 
   // Diff engine (Detect changes between prevG and currentG)
   useEffect(() => {
@@ -228,9 +168,9 @@ export const AnimationProvider: React.FC<{
 
     if (currLen > prevLen) {
       if (shouldSeedDisplayedSnapshotFromPreviousState({
-        isAnimating: isAnimatingRef.current,
-        queuedAnimations: queueRef.current.length,
-        hasCurrentAnimation: currentAnimationRef.current != null,
+        isAnimating,
+        queuedAnimations: queuedAnimations.length,
+        hasCurrentAnimation: currentAnimation != null,
       })) {
         // Fresh event logs are usually emitted after game logic already advanced
         // currentG (for example, resolve_cards clears playedCards immediately).
@@ -415,7 +355,7 @@ export const AnimationProvider: React.FC<{
     } else if (currLen < prevLen || prevG.loopIndex !== currentG.loopIndex) {
       // Loop reset or hard state reload
       setDisplayedG(currentG);
-    } else if (!isAnimatingRef.current) {
+    } else if (!isAnimating) {
       // Safe to sync UI state
       setDisplayedG(currentG);
     }
@@ -424,14 +364,15 @@ export const AnimationProvider: React.FC<{
   }, [currentG]);
 
   const pushAnimation = (event: Omit<AnimationEvent, 'id'>) => {
-    setQueue(q => [...q, { ...event, id: Math.random().toString(36).substr(2, 9) }]);
+    const frame = { ...event, id: Math.random().toString(36).slice(2, 11) };
+    setPlayback(frames => [...frames, frame]);
   };
 
   const previousEventLogCount = buildAnimationFeedFromGameState(prevGRef.current).length;
   const nextEventLogCount = buildAnimationFeedFromGameState(currentG).length;
   const shouldUseDisplayedSnapshot = shouldRenderAnimatedSnapshot({
     isAnimating,
-    queuedAnimations: queue.length,
+    queuedAnimations: queuedAnimations.length,
     hasCurrentAnimation: currentAnimation != null,
     previousEventLogCount,
     nextEventLogCount,
@@ -443,7 +384,7 @@ export const AnimationProvider: React.FC<{
       displayedG: shouldUseDisplayedSnapshot ? displayedG : currentG,
       pushAnimation,
       currentAnimation,
-      queuedAnimations: queue,
+      queuedAnimations,
     }}>
       {children}
     </AnimationContext.Provider>
