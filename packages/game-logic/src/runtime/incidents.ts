@@ -6,6 +6,7 @@ import { getToken } from '../utils/tokenHelpers';
 import { getEffectiveGoodwill } from '../utils/effectiveValues';
 import { getIncidentTriggerEmotionValue } from '../rules/ahrTokenSemantics';
 import { getEffectiveRoleId } from '../rules/ahrEffectiveRoles';
+import { isPrintedLocationAllowed } from './movementRestrictions';
 
 export function getCrowdIncidentTriggerStatus(G: TragedyGameState, incidentId: string) {
   const incident = findIncidentById(incidentId);
@@ -196,19 +197,15 @@ export function buildIncidentTargetSlots(
         kind: 'character',
         eligibleCharacterIds: getFarawayMurderTargetIds(G),
       }];
-    case 'missing_person': {
-      const forbiddenLocations = new Set(
-        CHARACTERS[culpritId as keyof typeof CHARACTERS]?.forbiddenLocations || [],
-      );
+    case 'missing_person':
       return [{
         slotId: 'location',
         label: '目的地',
         kind: 'location',
         eligibleLocationIds: ALL_LOCATIONS.filter(
-          locationId => locationId === culprit?.locationId || !forbiddenLocations.has(locationId),
+          locationId => locationId === culprit?.locationId || isPrintedLocationAllowed(G, culpritId, locationId),
         ),
       }];
-    }
     case 'conspiracy_activity': {
       const legalLocations = Object.keys(G.v1.locations);
       return [

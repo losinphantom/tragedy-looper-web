@@ -22,6 +22,7 @@
 | 转校生登场 | 按[出版方速查][transfer-arrival]，显式填入登场日的转校生每轮在该天早上进入学校，不带指示物；此前不能成为出牌目标，也不能触发不在场当事人的事件。没有日期资料的旧剧本不猜测登场日。 | [双客户端两轮回归](../../packages/game-logic/src/runtime/transferStudentArrival.test.ts)覆盖早一天不可出牌／触发事件、按时登场、身份保密和换轮重新登场。 |
 | 转校生的 2 友好能力 | 可以指定同区另一位活人。目标有密谋时，将该角色的 1 枚密谋换成 1 枚友好；零密谋也能合法发动，但不增加友好，不能换目标。见[作者答复的 FAQ 存档][transfer]。 | [双客户端回归](../../packages/game-logic/src/runtime/transferStudentGoodwill.test.ts)覆盖精准转换、零密谋不换目标、无同区活人不可发动，以及零效果仍触发巫师结算后续。 |
 | 医生的 2 友好能力 | 宣告时选择同区另一名活人和加／减 1 不安；目标没有不安时，移除不会改动其他角色或反而加不安。见[官方速查][doctor]。 | [双客户端回归](../../packages/game-logic/src/runtime/doctorGoodwill.test.ts)覆盖选择、空目标、零不安、跨区无效目标以及 Rei 的剧作家借用。 |
+| 医生的 3 友好能力与「失踪」 | 解除住院患者当轮的地点限制；事件与行动牌按同一规则判断。被拒绝或开新一轮后，不会继续解除。见[官方角色速查](https://tesera.ru/images/items/1238711/en-tragedy-looper-ce-summary-sheet-v3.pdf#page=2)与[事件规则][fs-incidents]。 | [双客户端回归](../../packages/game-logic/src/runtime/doctorPatientIncident.test.ts)：医生能力生效后可选学校，密谋只加在学校；包含重连、拒绝以及下轮回医院并恢复限制。 |
 | 班长的 2 友好能力（基础悲剧） | 每轮一次，从当前队长控制的牌组里选一张已用的限定行动牌，归还原牌组；不能代选，也不能回收另一位主角的个人牌。参见[班长速查][class-rep]和[规则书行动牌结算][used-cards]。 | [两人、三人与 Rei 联机回归](../../packages/game-logic/src/runtime/classRepGoodwill.test.ts)覆盖同名牌独立、无合法牌、共享牌组交接后再出牌及 Rei 的世界移动标记。 |
 | 刑警护卫 | 5 友好能力可选同区活人，也可选刑警自己。护卫只替实际持有者抵消一次死亡。Rei 的提线木偶例外时序见 [Observer’s Handbook Q12][guard]：抵消死亡仍会触发世界移动。 | [双客户端回归](../../packages/game-logic/src/runtime/policeGuard.test.ts)覆盖护卫自己／同区角色、拒绝跨区目标、以及 Rei 的护卫消耗与世界移动。 |
 | 夜间能力顺序 | 先结算强制能力，再按结算后的状态提供可选能力。杀人狂只计算同区其他活人；被杀角色不能继续发动普通夜间能力。见[官方时序][priority]与[杀人狂条款][friend]。 | [双客户端回归](../../packages/game-logic/src/runtime/nightOrder.test.ts)覆盖尸体不占邻居名额、两名活邻居、护卫、关键人物死亡与可选能力的重新计算。First Steps 自动模式入夜即结算此项强制能力，未留下公开效果时的视图与无此身份一致，重连也一致。手动模式及其他模块不变。 |
@@ -33,6 +34,7 @@
 
 [败北条件实现说明](../../packages/game-logic/src/LOSS_CONDITIONS_README.md) 可作定位入口，不代替正式规则和在线对局验证。新增回归最好写清：官方版次与页码、最小开局状态、谁可以做什么、结果、双方各能看见什么。
 
+[fs-incidents]: https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=34
 [first]: https://images-cdn.zmangames.com/us-east-1/filer_public/d2/1b/d21bf5e1-0661-4d8d-aa02-369b4204b7db/en-tragedylooper-masterbook_lowrez.pdf#page=17
 [second]: https://images-cdn.zmangames.com/us-east-1/filer_public/d2/1b/d21bf5e1-0661-4d8d-aa02-369b4204b7db/en-tragedylooper-masterbook_lowrez.pdf#page=21
 [players]: https://images.zmangames.com/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=41

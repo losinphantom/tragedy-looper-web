@@ -1,3 +1,4 @@
+import { CHARACTERS } from '@tragedy/domain';
 import type { TragedyGameState } from '../game';
 
 type MovementRestrictions = TragedyGameState['v1']['movementRestrictions'];
@@ -75,6 +76,20 @@ export function isLocationBlockedToday(
   const restrictions = ensureMovementRestrictions(G);
   const untilDay = restrictions.blockedLocations[locationId];
   return typeof untilDay === 'number' && (G.day ?? 0) <= untilDay;
+}
+
+/** Printed area restrictions, including effects that lift them for this loop.
+ * Temporary card and location locks are handled separately.
+ */
+export function isPrintedLocationAllowed(
+  G: TragedyGameState,
+  characterId: string,
+  locationId: string,
+): boolean {
+  const usage = G.v1.loopState?.abilityUsage;
+  if (characterId === 'patient' && usage?.__doctor_patient_can_leave_hospital?.usedThisLoop) return true;
+  if (characterId === 'little_girl' && usage?.__ignore_forbidden_little_girl?.usedThisLoop) return true;
+  return !CHARACTERS[characterId]?.forbiddenLocations.includes(locationId);
 }
 
 export function canCharacterMoveBetween(

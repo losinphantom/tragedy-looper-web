@@ -17,6 +17,7 @@ import { getCharVal } from '../utils/effectiveValues';
 import {
   blockLocationUntilDay,
   canCharacterMoveBetween,
+  isPrintedLocationAllowed,
   lockCharacterMovementOnDay,
 } from '../runtime/movementRestrictions';
 import { getIncidentLocationId, getIncreasingUneaseTargets, getPossibleBlockadeLocationIds } from '../runtime/incidents';
@@ -281,11 +282,8 @@ export const incidentProcessors: RuleProcessor[] = [
       const c = ctx.G.v1.characters[culpritId];
       if (!c) return;
 
-      const forbiddenLocations = new Set(
-        CHARACTERS[culpritId as keyof typeof CHARACTERS]?.forbiddenLocations || [],
-      );
       const legalLocations = Object.keys(ctx.G.v1.locations)
-        .filter(locationId => locationId === c.locationId || !forbiddenLocations.has(locationId));
+        .filter(locationId => locationId === c.locationId || isPrintedLocationAllowed(ctx.G, culpritId, locationId));
       const target = ctx.selectedTargets?.location && legalLocations.includes(ctx.selectedTargets.location)
         ? ctx.selectedTargets.location
         : legalLocations.includes(c.locationId)

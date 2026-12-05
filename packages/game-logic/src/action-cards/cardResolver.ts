@@ -217,7 +217,7 @@ export function resolveAllCards(
 
 import type { TragedyGameState } from '../game';
 import { getMovementDestination } from '../data/boardGraph';
-import { canCharacterMoveBetween } from '../runtime/movementRestrictions';
+import { canCharacterMoveBetween, isPrintedLocationAllowed } from '../runtime/movementRestrictions';
 
 function hasLoopUsageFlag(G: TragedyGameState, key: string): boolean {
   return !!G.v1.loopState?.abilityUsage?.[key]?.usedThisLoop;
@@ -225,19 +225,6 @@ function hasLoopUsageFlag(G: TragedyGameState, key: string): boolean {
 
 function isRemovedFromBoard(G: TragedyGameState, characterId: string): boolean {
   return hasLoopUsageFlag(G, `__removed_from_board_${characterId}`);
-}
-
-function canIgnoreForbiddenLocation(
-  G: TragedyGameState,
-  characterId: string,
-): boolean {
-  if (characterId === 'patient' && hasLoopUsageFlag(G, '__doctor_patient_can_leave_hospital')) {
-    return true;
-  }
-  if (characterId === 'little_girl' && hasLoopUsageFlag(G, '__ignore_forbidden_little_girl')) {
-    return true;
-  }
-  return false;
 }
 
 /**
@@ -271,12 +258,9 @@ export function applyEffects(G: TragedyGameState, effects: ResolutionEffect[]): 
         }
         const dest = getMovementDestination(char.locationId as any, effectiveAxis);
         if (dest) {
-          // 禁止地点检查：从 domain 获取角色的 forbiddenLocations
-          const domainChar = CHARACTERS[eff.targetId];
-          const ignoreForbidden = canIgnoreForbiddenLocation(G, eff.targetId);
           if (!canCharacterMoveBetween(G, eff.targetId, char.locationId, dest)) {
             G.publicLog.push(`🚫 ${cn(eff.targetId)} 当前无法移动到 ${locCn(dest)}`);
-          } else if (domainChar && domainChar.forbiddenLocations.includes(dest) && !ignoreForbidden) {
+          } else if (!isPrintedLocationAllowed(G, eff.targetId, dest)) {
             G.publicLog.push(`🚫 ${cn(eff.targetId)} 不能前往 ${locCn(dest)}（禁止地点）`);
           } else {
             G.publicLog.push(`🚶 ${cn(eff.targetId)} ${axisCn(eff.axis)}移动 → ${locCn(dest)}`);
