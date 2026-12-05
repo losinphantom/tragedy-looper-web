@@ -260,6 +260,21 @@ export function beginGoodwillWindowPhase(G: TragedyGameState): void {
   );
 }
 
+function canSettleFirstStepsIncidentFromPublicState(G: TragedyGameState, incidentId: string): boolean {
+  if (incidentId === 'suicide' || incidentId === 'hospital_incident') return true;
+  if (incidentId !== 'murder') return false;
+
+  // First Steps Murder can only target someone else alive in the culprit's area.
+  // Skip the choice only when no publicly possible culprit could have a victim.
+  const occupied = new Set<string>();
+  for (const character of Object.values(G.v1.characters)) {
+    if (!character.alive) continue;
+    if (occupied.has(character.locationId)) return false;
+    occupied.add(character.locationId);
+  }
+  return true;
+}
+
 // Returns whether the phase must wait for the Mastermind.
 export function beginIncidentsPhase(G: TragedyGameState): boolean {
   const flowId = startTimelineFlow(G);
@@ -294,12 +309,11 @@ export function beginIncidentsPhase(G: TragedyGameState): boolean {
 
   const incidentInteractions = buildIncidentResolutionInteractions(G);
   const [incident] = incidentInteractions;
-  // Choose the automatic route from public script information, not secret
-  // trigger conditions or the number of available targets.
+  // The route must not depend on private trigger checks or the real culprit's choices.
   if (G.v1.settings.autoResolve
     && G.scriptOpen?.tragedySetId === 'first_steps'
     && incidentInteractions.length === 1
-    && incident.incidentId === 'suicide'
+    && canSettleFirstStepsIncidentFromPublicState(G, incident.incidentId)
     && settleAutomaticIncident(G, { ...incident, id: incident.sourceId })) {
     return false;
   }

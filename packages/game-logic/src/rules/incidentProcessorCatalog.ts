@@ -229,7 +229,12 @@ export const incidentProcessors: RuleProcessor[] = [
       // 医院所有人死亡
       const culpritId = ctx.incident?.culpritId || '';
       const deaths: string[] = [];
-      for (const id of aliveCharsAffectedByLiteralLocation(ctx, 'hospital', culpritId)) {
+      // In First Steps the hospital casualties are simultaneous. Announce them
+      // in a fixed order, not with the secret culprit moved to the end.
+      const occupants = ctx.G.scriptOpen?.tragedySetId === 'first_steps'
+        ? aliveCharsAtLocation(ctx, 'hospital').sort()
+        : aliveCharsAffectedByLiteralLocation(ctx, 'hospital', culpritId);
+      for (const id of occupants) {
         if (killCharacter(ctx, id, INCIDENT_KILL_OPTIONS)) deaths.push(id);
       }
       applyIncidentDeathLinks(ctx, deaths);

@@ -1,0 +1,153 @@
+import { Client } from 'boardgame.io/client';
+import { Local } from 'boardgame.io/multiplayer';
+import { expect, it } from 'vitest';
+import { TragedyLooper } from '../game';
+import { buildActiveRules } from '../scriptLoader';
+import { createEmptyTokenBag } from '../utils/tokenHelpers';
+
+type IncidentOptions = {
+  type: 'hospital_incident' | 'murder';
+  culprit?: 'girl_student' | 'boy_student';
+  paranoiaThresholdMet?: boolean;
+  hospitalIntrigue?: number;
+  hospitalHasPair?: boolean;
+  automatic?: boolean;
+};
+
+function openIncident({
+  type, culprit = 'girl_student', paranoiaThresholdMet = true, hospitalIntrigue = 0,
+  hospitalHasPair = type === 'hospital_incident', automatic = true,
+}: IncidentOptions) {
+  const game = {
+    ...TragedyLooper,
+    phases: Object.fromEntries(Object.entries(TragedyLooper.phases!).map(([id, phase]) => [
+      id, { ...phase, start: id === 'goodwill_window' },
+    ])),
+    setup: (...args: Parameters<NonNullable<typeof TragedyLooper.setup>>) => {
+      const G = TragedyLooper.setup!(...args);
+      const tragedySetId = 'first_steps';
+      G.scriptOpen = {
+        tragedySetId, loops: 3, daysPerLoop: 4, specialRules: [],
+        scriptSpecialRules: [], moduleSpecialRules: [], incidentSchedule: [{ day: 2, incidentId: type }],
+      };
+      G.maxLoops = 3;
+      G.daysPerLoop = 4;
+      G.day = 2;
+      G.v1.settings.playerCount = 2;
+      G.v1.leader = '1';
+      G.v1.settings.autoResolve = automatic;
+      G.v1.characters = {
+        girl_student: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: paranoiaThresholdMet ? 3 : 1 } },
+        boy_student: { locationId: hospitalHasPair ? 'hospital' : 'shrine', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: paranoiaThresholdMet ? 2 : 1 } },
+        patient: { locationId: 'hospital', alive: true, tokens: createEmptyTokenBag() },
+        office_worker: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
+      };
+      G.v1.locations.hospital = { tokens: { ...createEmptyTokenBag(), intrigue: hospitalIntrigue } };
+      G.v1.scheduledIncidents = [{ day: 2, incidentId: type }];
+      G.v1.incidentCulprits = { [`2_${type}`]: culprit };
+      G.v1.activeRuleDefinitions = buildActiveRules(tragedySetId, [], {}, G.v1.scheduledIncidents);
+      return G;
+    },
+  };
+  const multiplayer = Local();
+  const connect = (playerID: string) => Client({ game, multiplayer, playerID, numPlayers: 2 });
+  const director = connect('0');
+  const player = connect('1');
+  const reconnect = connect('1');
+  director.start();
+  player.start();
+  const state = () => player.getState()!;
+  if (!automatic) {
+    expect(state().ctx.phase).toBe('goodwill_window');
+    player.moves.advancePhase();
+  }
+  const resume = () => {
+    player.stop();
+    reconnect.start();
+    return reconnect.getState()!;
+  };
+  return { director, player, state, resume, close: () => { director.stop(); player.stop(); reconnect.stop(); } };
+}
+
+function expectAutomaticOutcome(room: ReturnType<typeof openIncident>, occurred: boolean) {
+  const state = room.state();
+  const facts = state.G.v1.timeline.facts.filter(fact => fact.type === 'incident_resolved');
+  expect(facts).toHaveLength(1);
+  expect(facts[0].actor).toBeNull();
+  expect(facts[0].payload).toMatchObject({ outcome: occurred ? 'incident_triggered' : 'incident_not_triggered' });
+  expect(state.G.v1.loopState.triggeredIncidents).toEqual(occurred ? [2] : []);
+  expect(room.director.getState()!.G.v1.loopState.incidentHistory).toHaveLength(occurred ? 1 : 0);
+  expect(state.G.v1.pendingInteractions.some(item => item.kind === 'incident_resolution')).toBe(false);
+  expect(room.director.getState()!.G.v1.pendingIncidents).toEqual([]);
+  expect(state.G.v1.incidentCulprits).toEqual({});
+  expect(state.G.v1.loopState.incidentHistory.every(entry => entry.culpritId === '')).toBe(true);
+  expect(state.log?.some(entry => (entry.action.payload as { type?: string }).type === 'resolveIncident')).toBeFalsy();
+  return state;
+}
+
+// Simplified snapshots of the published no-choice rule, not imported copies of Prevailing Secrecy.
+it.each([
+  [false, 2], [true, 0], [true, 1], [true, 2],
+] as const)('settles the Hospital Incident with no confirmation (trigger: %s, intrigue: %s)', (paranoiaThresholdMet, hospitalIntrigue) => {
+  const room = openIncident({ type: 'hospital_incident', paranoiaThresholdMet, hospitalIntrigue });
+  try {
+    const state = expectAutomaticOutcome(room, paranoiaThresholdMet);
+    const deaths = paranoiaThresholdMet && hospitalIntrigue > 0;
+    expect(state.ctx.phase).toBe(deaths && hospitalIntrigue === 2 ? 'loop_end_check' : 'day_end');
+    expect(state.G.v1.characters.patient.alive).toBe(!deaths);
+    expect(state.G.v1.characters.boy_student.alive).toBe(!deaths);
+    expect(state.G.v1.characters.girl_student.alive).toBe(true);
+    expect(state.G.v1.characters.office_worker.alive).toBe(true);
+    const resumed = room.resume();
+    expect(resumed.ctx.phase).toBe(state.ctx.phase);
+    expect(resumed.G).toEqual(state.G);
+  } finally { room.close(); }
+});
+
+it.each(['hospital_incident', 'murder'] as const)('publishes the same %s result for different hidden culprits', type => {
+  const opts = { type, hospitalIntrigue: 1 };
+  const a = openIncident({ ...opts, culprit: 'girl_student' });
+  const b = openIncident({ ...opts, culprit: 'boy_student' });
+  try {
+    const beforeA = expectAutomaticOutcome(a, true);
+    const beforeB = expectAutomaticOutcome(b, true);
+    expect(beforeA.G).toEqual(beforeB.G);
+    expect(a.resume().G).toEqual(b.resume().G);
+  } finally { a.close(); b.close(); }
+});
+
+it('settles a no-victim Murder from public topology even if the incident did not occur', () => {
+  const room = openIncident({ type: 'murder', paranoiaThresholdMet: false });
+  try {
+    const state = expectAutomaticOutcome(room, false);
+    expect(state.ctx.phase).toBe('day_end');
+    expect(Object.values(state.G.v1.characters).every(c => c.alive)).toBe(true);
+  } finally { room.close(); }
+});
+
+it('keeps the same wait if anyone could choose a victim, even if the actual culprit is alone', () => {
+  const a = openIncident({ type: 'murder', culprit: 'girl_student', hospitalHasPair: true });
+  const b = openIncident({ type: 'murder', culprit: 'boy_student', hospitalHasPair: true });
+  try {
+    expect(a.state().ctx.phase).toBe('incidents');
+    expect(b.state().ctx.phase).toBe('incidents');
+    expect(a.state().G).toEqual(b.state().G);
+    const before = b.director.getState()!._stateID;
+    b.director.moves.resolveIncident('2_murder', true);
+    expect(b.director.getState()!._stateID).toBe(before);
+    b.director.moves.resolveIncident('2_murder', true, { target: 'patient' });
+    expect(b.state().G.v1.characters.patient.alive).toBe(false);
+    a.director.moves.resolveIncident('2_murder', true);
+    expect(a.state().G.v1.characters.patient.alive).toBe(true);
+  } finally { a.close(); b.close(); }
+});
+
+it('leaves manual Hospital Incident settlement alone', () => {
+  const room = openIncident({ type: 'hospital_incident', hospitalIntrigue: 1, automatic: false });
+  try {
+    expect(room.state().ctx.phase).toBe('incidents');
+    expect(room.state().G.v1.characters.patient.alive).toBe(true);
+    room.director.moves.resolveIncident('2_hospital_incident', true);
+    expect(room.state().G.v1.characters.patient.alive).toBe(false);
+  } finally { room.close(); }
+});

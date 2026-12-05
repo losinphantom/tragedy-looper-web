@@ -84,6 +84,23 @@ it.each([
         case 'mastermind_plan': playThree(mastermind, '0'); break;
         case 'protagonist_plan': playThree(protagonist, '1'); break;
         case 'day_end': {
+          if (automatic && scenario === 'survive' && G.day === 3) {
+            expect(incidentDays).toEqual([1]);
+            expect(state().G.v1.loopState.triggeredIncidents).toContain(3);
+            expect(Object.values(G.v1.characters).every(character => character.alive)).toBe(true);
+            const before = protagonist.getState()!.G;
+            expect(before.v1.pendingInteractions.some(item => item.kind === 'incident_resolution')).toBe(false);
+            const resolution = before.v1.timeline.facts.find(fact =>
+              fact.source.id === 'settleAutomaticIncident' && fact.gameTime.day === 3);
+            expect(resolution?.payload).toMatchObject({ outcome: 'incident_triggered' });
+            protagonist.stop();
+            protagonist = Client({ game: TragedyLooper, multiplayer, matchID: `${scenario}-${automatic}`, playerID: '1', numPlayers: 2 });
+            protagonist.start();
+            player = protagonist.moves;
+            expect(protagonist.getState()!.ctx.phase).toBe('day_end');
+            expect(protagonist.getState()!.G).toEqual(before);
+            expect(protagonist.getState()!.G.v1.incidentCulprits).toEqual({});
+          }
           const nightChoice = G.v1.pendingAbilities.find(ability => ability.ruleId === `killer_day_end_${attack}`);
           expect(protagonist.getState()!.G.v1.pendingAbilities).toEqual([]);
           expect(protagonist.getState()!.G.v1.pendingInteractions.some(item => item.kind === 'mastermind_ability')).toBe(false);
@@ -167,17 +184,7 @@ it.each([
             expect(protagonist.getState()!.G.v1.incidentCulprits).toEqual({});
             if (scenario === 'survive' && incident.incidentId === 'murder') {
               expect(incident.targetSlots[0]?.eligibleCharacterIds).toEqual([]);
-              if (automatic) {
-                // Real resync while the same match waits at the public incident checkpoint.
-                const before = protagonist.getState()!.G;
-                protagonist.stop();
-                protagonist = Client({ game: TragedyLooper, multiplayer, matchID: `${scenario}-${automatic}`, playerID: '1', numPlayers: 2 });
-                protagonist.start();
-                player = protagonist.moves;
-                expect(protagonist.getState()!.ctx.phase).toBe('incidents');
-                expect(protagonist.getState()!.G).toEqual(before);
-                expect(protagonist.getState()!.G.v1.incidentCulprits).toEqual({});
-              }
+              expect(automatic).toBe(false);
               mm.resolveIncident(incident.sourceId!, true);
               expect(state().G.v1.loopState.triggeredIncidents).toContain(3);
               expect(state().G.v1.characters.boy_student.alive).toBe(true);
@@ -210,7 +217,7 @@ it.each([
     expect(rumorUses).toBe(scenario === 'survive' ? 1 : scenario === 'key_person' ? 3 : 0);
     if (scenario === 'survive' || pass) {
       if (pass) expect(passedNightChoices).toBe(4);
-      expect(incidentDays).toEqual([1, 3]);
+      expect(incidentDays).toEqual(automatic ? [1] : [1, 3]);
       expect(state().G.day).toBe(4);
       expect(protagonist.getState()!.G.v1.winner).toBe('protagonist');
     } else {
