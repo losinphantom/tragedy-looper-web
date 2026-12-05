@@ -157,6 +157,7 @@ interface RuntimeInteractionBase<
     | 'time_spiral_discussion'
     | 'spell_of_sympathy'
     | 'light_of_hope_choice'
+    | 'breakthrough_choice'
     | 'mastermind_ability'
     | 'goodwill'
     | 'incident_resolution'
@@ -177,6 +178,11 @@ export type RuntimeInteraction =
   | RuntimeInteractionBase<'time_spiral_discussion', 'time_spiral'>
   | RuntimeInteractionBase<'spell_of_sympathy', 'day_start'>
   | (RuntimeInteractionBase<'light_of_hope_choice', 'incidents'> & { sourceId: string; targetIds: string[] })
+  | (RuntimeInteractionBase<'breakthrough_choice', 'incidents'> & {
+      sourceId: string;
+      targetIds: string[];
+      locationIds: string[];
+    })
   | (RuntimeInteractionBase<'mastermind_ability', 'mastermind_abilities' | 'day_end'> & {
       ruleId: string;
       characterId: string;
@@ -515,6 +521,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
     skipAbility: { move: moves.skipAbility, redact: true, client: false },
     confirmLoopResult: { move: moves.confirmLoopResult, redact: true, client: false },
     chooseLightOfHopeTarget: { move: moves.chooseLightOfHopeTarget, client: false },
+    chooseBreakthroughTarget: { move: moves.chooseBreakthroughTarget, client: false },
     skipToFinalGuess: { move: moves.skipToFinalGuess, client: false },
   },
   phases,
@@ -550,7 +557,7 @@ function filterForPlayer(
   const redactInteractionForPublic = (
     interaction: TragedyGameState['v1']['pendingInteractions'][number],
   ): TragedyGameState['v1']['pendingInteractions'][number] | null => {
-    if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice') return interaction;
+    if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice' || interaction.kind === 'breakthrough_choice') return interaction;
 
     if (interaction.kind === 'goodwill') {
       if (isLeader) return interaction;
@@ -623,7 +630,7 @@ function filterForPlayer(
         continue;
       }
 
-      if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'goodwill' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice') {
+      if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'goodwill' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice' || interaction.kind === 'breakthrough_choice') {
         const redacted = redactInteractionForPublic(interaction);
         if (redacted != null) visible.push(redacted);
       }

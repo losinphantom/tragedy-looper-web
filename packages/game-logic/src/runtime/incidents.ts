@@ -241,6 +241,7 @@ export function buildIncidentTargetSlots(
       ];
     }
     case 'breaking_the_board': {
+      if (setId === 'midnight_zone') return []; // The Leader chooses after the occurrence.
       const legalLocations = Object.keys(G.v1.locations);
       return [{
         slotId: 'target',

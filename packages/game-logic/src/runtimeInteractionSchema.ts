@@ -65,6 +65,14 @@ export const LightOfHopeChoiceInteractionSchema = RuntimeInteractionBaseSchema.e
   targetIds: z.array(z.string().min(1)),
 });
 
+export const BreakthroughChoiceInteractionSchema = RuntimeInteractionBaseSchema.extend({
+  kind: z.literal('breakthrough_choice'),
+  phase: z.literal('incidents'),
+  sourceId: z.string().min(1),
+  targetIds: z.array(z.string().min(1)),
+  locationIds: z.array(z.string().min(1)),
+});
+
 export const MastermindAbilityInteractionSchema = RuntimeInteractionBaseSchema.extend({
   kind: z.literal('mastermind_ability'),
   phase: z.enum(['mastermind_abilities', 'day_end']),
@@ -135,6 +143,7 @@ export const RuntimeInteractionSchema = z.discriminatedUnion('kind', [
   TimeSpiralDiscussionInteractionSchema,
   SpellOfSympathyInteractionSchema,
   LightOfHopeChoiceInteractionSchema,
+  BreakthroughChoiceInteractionSchema,
   MastermindAbilityInteractionSchema,
   GoodwillInteractionSchema,
   IncidentResolutionInteractionSchema,

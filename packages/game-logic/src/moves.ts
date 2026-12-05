@@ -26,7 +26,7 @@ import { INVALID_MOVE } from 'boardgame.io/core';
 import type { TargetSlot, TragedyGameState } from './game';
 import { canPhaseAdvanceViaMove, getManualPhaseAdvanceDecision } from './phaseAdvancePolicy';
 import { canSkipToFinalGuess, usesPairedFinalGuesses } from './finalGuessPolicy';
-import { addToken } from './utils/tokenHelpers';
+import { addToken, getToken } from './utils/tokenHelpers';
 import { applyCharacterTokenDelta } from './rules/ahrState';
 import { getSeatColor } from './data/cardService';
 import { getLocalizedTerm } from './data/translationService';
@@ -1291,7 +1291,8 @@ const setLeader: Move<TragedyGameState> = (
   G.v1.leader = leaderSeat;
   G.leaderSeat = leaderSeat;
   const isLeaderChoice = (interaction: TragedyGameState['v1']['pendingInteractions'][number]) =>
-    interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice';
+    interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice'
+      || interaction.kind === 'breakthrough_choice';
   if (G.v1.pendingInteractions.some(isLeaderChoice)) {
     replacePendingInteractions(G, G.v1.pendingInteractions.map(interaction =>
       isLeaderChoice(interaction) ? { ...interaction, actorSeat: leaderSeat } : interaction,
@@ -3046,7 +3047,7 @@ const resolveIncident: Move<TragedyGameState> = (
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
   if (typeof triggered !== 'boolean') return INVALID_MOVE;
   if (hasPendingButterflyChoiceInteraction(G)
-      || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice')) return INVALID_MOVE;
+      || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice' || item.kind === 'breakthrough_choice')) return INVALID_MOVE;
 
   const runtimeIncident = getPendingIncidentResolutionInteractionBySource(G, pendingIncidentId);
   const shadowIncident = (G.v1.pendingIncidents || []).find(inc => inc.id === pendingIncidentId);
@@ -3106,7 +3107,9 @@ function settleIncident(
   const triggered = triggerStatus.shouldTrigger;
 
   const usedSelections = selectedTargets || {};
-  const waitsForLeader = triggered && incident.incidentId === 'light_of_hope';
+  const isBreakthrough = incident.incidentId === 'breaking_the_board'
+    && G.scriptOpen?.tragedySetId === 'midnight_zone';
+  const waitsForLeader = triggered && (incident.incidentId === 'light_of_hope' || isBreakthrough);
   if (waitsForLeader && Object.keys(usedSelections).length > 0) return INVALID_MOVE;
   const requiredSlotIds = getModuleIncidentRequiredSlotIds(G, incident.incidentId, {
     culpritId: incident.culpritId,
@@ -3115,7 +3118,7 @@ function settleIncident(
   });
 
   if (triggered) {
-    for (const slot of incident.targetSlots || []) {
+    for (const slot of waitsForLeader ? [] : incident.targetSlots) {
       const selected = usedSelections[slot.slotId];
       const hasEligibleChoice = (slot.eligibleCharacterIds?.length || 0) > 0
         || (slot.eligibleLocationIds?.length || 0) > 0
@@ -3302,16 +3305,27 @@ function settleIncident(
     });
 
     if (waitsForLeader) {
-      const choice: TragedyGameState['v1']['pendingInteractions'][number] = {
-        id: `light-of-hope:${G.loopIndex}:${incident.id}`,
-        kind: 'light_of_hope_choice',
-        phase: 'incidents',
+      const common = {
+        phase: 'incidents' as const,
         actorSeat: G.v1.leader,
         blocking: true,
         sourceId: incident.id,
         targetIds: getLivingBoardCharacterIds(G),
-        description: '希望之光',
       };
+      const choice: TragedyGameState['v1']['pendingInteractions'][number] = isBreakthrough
+        ? {
+          ...common,
+          id: `breakthrough:${G.loopIndex}:${incident.id}`,
+          kind: 'breakthrough_choice',
+          locationIds: Object.keys(G.v1.locations),
+          description: '破局',
+        }
+        : {
+          ...common,
+          id: `light-of-hope:${G.loopIndex}:${incident.id}`,
+          kind: 'light_of_hope_choice',
+          description: '希望之光',
+        };
       replacePendingInteractions(G, [choice, ...G.v1.pendingInteractions.filter(interaction =>
         interaction.kind !== 'incident_resolution' || interaction.sourceId !== incident.id,
       )]);
@@ -3498,6 +3512,62 @@ const chooseLightOfHopeTarget: Move<TragedyGameState> = (
   }
 };
 
+const chooseBreakthroughTarget: Move<TragedyGameState> = (
+  { G, ctx, events, playerID }, interactionId: string, targetId: string,
+) => {
+  if (!playerID || playerID !== G.v1.leader || ctx.phase !== 'incidents'
+    || G.scriptOpen?.tragedySetId !== 'midnight_zone') return INVALID_MOVE;
+  const pending = G.v1.pendingInteractions.find(interaction => interaction.kind === 'breakthrough_choice');
+  if (!pending || pending.id !== interactionId || pending.actorSeat !== playerID) return INVALID_MOVE;
+
+  const location = pending.locationIds.includes(targetId) ? G.v1.locations[targetId] : undefined;
+  const character = pending.targetIds.includes(targetId) && getLivingBoardCharacterIds(G).includes(targetId)
+    ? G.v1.characters[targetId] : undefined;
+  const target = location ?? character;
+  if (!target) return INVALID_MOVE;
+
+  // The ruling is already recorded; no other occurrence can run during this choice.
+  const history = G.v1.loopState.incidentHistory;
+  const previous = history[history.length - 1];
+  if (!previous || previous.loop !== G.loopIndex || previous.day !== G.day
+    || previous.incidentId !== 'breaking_the_board') return INVALID_MOVE;
+  const proc = getProcessor('mz_incident_breaking_the_board');
+  if (!proc) return INVALID_MOVE;
+
+  const occurrence = { ...previous, id: pending.sourceId };
+  const selections: Record<string, string> = location ? { location: targetId } : { target: targetId };
+  const previousValue = getToken(target, 'intrigue');
+  executeIncidentEffects(G, occurrence, selections, proc, 'chooseBreakthroughTarget');
+  const nextValue = getToken(target, 'intrigue');
+  const delta = nextValue - previousValue;
+  if (delta !== 0) {
+    const targetType = location ? 'location' : 'character';
+    appendMoveResolutionFact({
+      G,
+      sourceId: 'chooseBreakthroughTarget',
+      flowId: `incident:${pending.sourceId}`,
+      phase: ctx.phase,
+      phaseStep: 'breakthrough-target',
+      outcome: 'breakthrough_applied',
+      summary: `破局：${getLocalizedTerm(targetId)} 移除 ${-delta} 密谋`,
+      visibility: createPublicTimelineVisibility(),
+      compatibility: {
+        eventLogs: [{
+          type: 'resolve_effect',
+          payload: { targetType, targetId, effects: [{ kind: 'counter', counter: 'intrigue', delta }] },
+        }],
+      },
+      changes: [{ targetType, targetId, field: 'intrigue', delta, previousValue, nextValue }],
+    });
+  }
+  finishIncidentAftermath(G, occurrence, selections);
+  removePendingInteractionBySource(G, 'breakthrough_choice', pending.sourceId);
+  if (G.v1.loopLost || G.v1.protagonistKilled) {
+    clearPendingInteractions(G);
+    events.setPhase('loop_end_check');
+  }
+};
+
 export function settleAutomaticIncident(
   G: TragedyGameState,
   incident: IncidentOccurrence,
@@ -3514,7 +3584,7 @@ const confirmIncidentsComplete: Move<TragedyGameState> = (
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
   if (hasPendingButterflyChoiceInteraction(G)
-      || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice')) return INVALID_MOVE;
+      || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice' || item.kind === 'breakthrough_choice')) return INVALID_MOVE;
   if (hasPendingIncidentResolutionInteractions(G)) return INVALID_MOVE;
 
   removePendingInteractionBySource(G, 'incident_resolution');
@@ -3850,5 +3920,6 @@ export const moves = {
   confirmIncidentsComplete,
   chooseButterflyToken,
   chooseLightOfHopeTarget,
+  chooseBreakthroughTarget,
   confirmLoopResult,
 };

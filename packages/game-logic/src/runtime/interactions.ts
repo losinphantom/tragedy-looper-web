@@ -247,7 +247,7 @@ function buildInteractionVisibility(
   interaction: RuntimeInteraction,
 ) {
   // The public phase already announces the result; the ruling snapshot contains its private cause.
-  if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice') {
+  if (interaction.kind === 'time_spiral_discussion' || interaction.kind === 'spell_of_sympathy' || interaction.kind === 'light_of_hope_choice' || interaction.kind === 'breakthrough_choice') {
     return createPublicTimelineVisibility();
   }
 

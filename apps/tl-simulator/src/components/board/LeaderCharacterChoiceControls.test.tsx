@@ -30,3 +30,14 @@ it('requires a target and does not offer pass for Light of Hope', () => {
   expect(output).toContain('>放置 1 希望</button>');
   expect(output).not.toContain('跳过');
 });
+
+it('lets the Leader pick either a location or a character for Breakthrough', () => {
+  const markup = renderToStaticMarkup(
+    <LeaderCharacterChoiceControls title="破局" confirmLabel="移除密谋" canChoose
+      targetIds={['doctor']} locationIds={['shrine']} onChoose={() => {}} />,
+  );
+  expect(markup).toContain('aria-label="选择角色或版图"');
+  expect(markup).toContain('value="doctor"');
+  expect(markup).toContain('value="shrine"');
+  expect(markup).not.toContain('跳过');
+});

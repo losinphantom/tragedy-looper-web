@@ -7883,7 +7883,7 @@ describe('script playability gate', () => {
     expect(G.v1.protagonistKilled).toBe(true);
   });
 
-  it('builds manual breaking_the_board slot as character_or_location target', () => {
+  it('does not offer the Mastermind a Breakthrough target before the occurrence', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.day = 1;
     G.v1.settings.autoResolve = false;
@@ -7908,10 +7908,7 @@ describe('script playability gate', () => {
 
     const interaction = findPendingIncidentInteraction(G, 'breaking_the_board');
     expect(interaction).toBeTruthy();
-    const targetSlot = interaction?.targetSlots?.find((slot: any) => slot.slotId === 'target');
-    expect(targetSlot?.kind).toBe('character_or_location');
-    expect(targetSlot?.eligibleLocationIds).toEqual(expect.arrayContaining(['school']));
-    expect(targetSlot?.eligibleCharacterIds).toEqual(expect.arrayContaining(['police_officer']));
+    expect(interaction?.targetSlots).toEqual([]);
   });
 
   it('breaking_the_board removes up to 2 intrigue from a chosen location via target slot', () => {

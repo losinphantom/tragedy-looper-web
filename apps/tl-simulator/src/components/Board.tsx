@@ -109,6 +109,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const lightOfHope = ctx.phase === 'incidents'
     ? _realG.v1.pendingInteractions.find(interaction => interaction.kind === 'light_of_hope_choice')
     : undefined;
+  const breakthrough = ctx.phase === 'incidents'
+    ? _realG.v1.pendingInteractions.find(interaction => interaction.kind === 'breakthrough_choice')
+    : undefined;
   const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
   const handEntries = handDeckIds.flatMap(deckId =>
     (G.seatHands[deckId] || []).map(cardTemplateId => ({ deckId, cardTemplateId })));
@@ -678,6 +681,18 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
           canChoose={viewerSeatId === lightOfHope.actorSeat}
           targetIds={getLivingBoardCharacterIds(_realG).filter(id => lightOfHope.targetIds.includes(id))}
           onChoose={targetId => moves.chooseLightOfHopeTarget(lightOfHope.id, targetId)}
+        />
+      )}
+
+      {breakthrough && (
+        <LeaderCharacterChoiceControls
+          key={`${breakthrough.id}:${breakthrough.actorSeat}`}
+          title="破局"
+          confirmLabel="移除密谋"
+          canChoose={viewerSeatId === breakthrough.actorSeat}
+          targetIds={breakthrough.targetIds}
+          locationIds={breakthrough.locationIds}
+          onChoose={targetId => moves.chooseBreakthroughTarget(breakthrough.id, targetId)}
         />
       )}
 
