@@ -4,7 +4,7 @@ import { triggerImmediateLoss, triggerProtagonistDeath } from '../../lossConditi
 import { getCharacterLabel } from '../../data/translationService';
 import { addToken, getToken } from '../../utils/tokenHelpers';
 import { recordRevealedRole } from '../../revealTracker';
-import { recordDeathSnapshots } from '../deathSnapshots';
+import { factorHadCityKeyPersonDeathSnapshot, recordDeathSnapshots } from '../deathSnapshots';
 import { ensureExState } from '../incidentEx';
 import { applyCharacterTokenDelta } from '../ahrState';
 import { getEffectiveRoleId, hasEffectiveRole } from '../ahrEffectiveRoles';
@@ -201,6 +201,9 @@ export function killCharacter(
   const role = getEffectiveRoleId(ctx.G, charId);
   if (role === 'key_person') {
     triggerImmediateLoss(ctx.G, `关键人物 ${cn(charId)} 死亡`);
+  } else if (role === 'factor' && ctx.G.scriptOpen?.tragedySetId === 'midnight_zone'
+    && factorHadCityKeyPersonDeathSnapshot(ctx.G, charId)) {
+    triggerImmediateLoss(ctx.G, `不安定因子 ${cn(charId)} 在都市密谋≥2时死亡（关键人物）`);
   }
 
   applyWeirdMythologyDeath(ctx, charId, role);

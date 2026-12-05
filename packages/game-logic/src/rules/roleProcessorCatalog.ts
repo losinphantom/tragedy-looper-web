@@ -17,6 +17,7 @@ import { recordRevealedRole, wasRoleRevealedBefore } from '../revealTracker';
 import { factorHadCityKeyPersonDeathSnapshot } from './deathSnapshots';
 import { applyCharacterTokenDelta } from './ahrState';
 import { getMidnightZoneMagicianMoves, MZ_MAGICIAN_TELEPORT_RULE_ID, MZ_MAGICIAN_TELEPORT_USAGE_KEY } from './midnightZoneMagician';
+import { getMidnightZoneNinjaTargets, MZ_NINJA_ASSASSINATE_RULE_ID } from './midnightZoneNinja';
 import { getEffectiveRoleId } from './ahrEffectiveRoles';
 import { applyCultistForbidIntrigueImmunity } from './cultistCardResolve';
 import { createPublicTimelineVisibility } from '../timeline/factVisibility';
@@ -1566,29 +1567,17 @@ const mzRoleProcessors: RuleProcessor[] = [
   // ── 忍者暗杀 ──────────────────────────────────────────────────────────────
   // 【任意能力：回合结束阶段】同一区域 1 名角色身上有 2 枚或以上密谋 → 那名角色死亡
   {
-    ruleId: 'mz_ninja_assassinate',
+    ruleId: MZ_NINJA_ASSASSINATE_RULE_ID,
     check(ctx) {
-      const charId = ctx.characterId;
-      if (!charId) return ok(false);
-      const ninja = ctx.G.v1.characters[charId];
-      if (!ninja || !ninja.alive) return ok(false);
-      // 找同区域密谋≥2 的角色
-      const candidates = charsAtSameLocation(ctx, charId)
-        .filter(targetId => getCharVal(ctx.G.v1.characters[targetId], 'intrigue') >= 2);
-      if (candidates.length === 0) return ok(false, '同区域无密谋≥2 的角色');
-      return ok(true, `忍者可暗杀同区域密谋≥2 的角色: ${candidates.join(',')}`, true);
+      return getMidnightZoneNinjaTargets(ctx.G, ctx.characterId).length > 0
+        ? ok(true, '忍者暗杀', true)
+        : ok(false);
     },
     execute(ctx) {
-      const charId = ctx.characterId!;
-      const candidates = charsAtSameLocation(ctx, charId)
-        .filter(targetId => getCharVal(ctx.G.v1.characters[targetId], 'intrigue') >= 2);
-      const selectedTarget = ctx.selectedTargets?.target;
-      const targetId = selectedTarget && candidates.includes(selectedTarget)
-        ? selectedTarget
-        : candidates[0];
-      if (!targetId) return;
+      const targetId = ctx.selectedTargets?.target;
+      if (!targetId || !getMidnightZoneNinjaTargets(ctx.G, ctx.characterId).includes(targetId)) return;
       if (killCharacter(ctx, targetId, ROLE_KILL_OPTIONS)) {
-        ctx.G.fullLog.push(`[身份能力] 忍者 ${cn(charId)} 暗杀了 ${cn(targetId)}（密谋≥2）`);
+        ctx.G.fullLog.push(`[身份能力] 忍者 ${cn(ctx.characterId!)} 暗杀了 ${cn(targetId)}（密谋≥2）`);
       }
     },
   },

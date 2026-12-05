@@ -7779,12 +7779,13 @@ describe('script playability gate', () => {
       girl_student: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), intrigue: 2 } },
     };
     G.v1.hiddenRoles = { boy_student: 'ninja' };
+    G.v1.locations.school = { tokens: createEmptyTokenBag() };
 
     const processor = getProcessor('mz_ninja_assassinate')!;
     const result = processor.check({ G, timing: 'day_end', characterId: 'boy_student' });
     expect(result.triggered).toBe(true);
 
-    processor.execute({ G, timing: 'day_end', characterId: 'boy_student' });
+    processor.execute({ G, timing: 'day_end', characterId: 'boy_student', selectedTargets: { target: 'girl_student' } });
     expect(G.v1.characters.girl_student.alive).toBe(false);
   });
 
@@ -7795,6 +7796,7 @@ describe('script playability gate', () => {
       girl_student: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), intrigue: 1 } },
     };
     G.v1.hiddenRoles = { boy_student: 'ninja' };
+    G.v1.locations.school = { tokens: createEmptyTokenBag() };
 
     const result = getProcessor('mz_ninja_assassinate')!.check({ G, timing: 'day_end', characterId: 'boy_student' });
     expect(result.triggered).toBe(false);
