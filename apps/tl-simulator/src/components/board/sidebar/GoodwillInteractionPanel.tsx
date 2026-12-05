@@ -172,7 +172,15 @@ export const GoodwillInteractionPanel: React.FC<GoodwillInteractionPanelProps> =
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {panel.informerAnswers?.length ? panel.informerAnswers.map(answer => (
+            {panel.roleClaims && panel.roleClaims.length > 1 ? panel.roleClaims.map(role => (
+              <button
+                key={role.id}
+                onClick={() => interactionMoves.resolveAbility(true, role.id)}
+                className="rounded-lg border border-emerald-600/50 bg-emerald-800 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700"
+              >
+                公开为{role.label}
+              </button>
+            )) : panel.informerAnswers?.length ? panel.informerAnswers.map(answer => (
               <button
                 key={answer.id}
                 onClick={() => interactionMoves.resolveAbility(true, answer.id)}

@@ -7,6 +7,7 @@ export interface GoodwillHandlerContext {
   G: GoodwillGameState;
   charId: string;
   abilityId: string;
+  roleClaimId?: string;
   selectedTargets?: GoodwillSelectedTargets;
 }
 

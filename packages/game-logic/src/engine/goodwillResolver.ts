@@ -40,6 +40,7 @@ export function executeGoodwillAbility(
   charId: string,
   abilityId: string,
   selectedTargets?: GoodwillSelectedTargets,
+  roleClaimId?: string,
 ): { targetedCharacterIds: string[]; followUp?: GoodwillFollowUp } {
   if (abilityId === 'miko_gw3' && !canUseShrineMaidenThreeGoodwill(G, charId)) {
     return { targetedCharacterIds: [] };
@@ -50,7 +51,7 @@ export function executeGoodwillAbility(
     return { targetedCharacterIds: [] };
   }
 
-  const rawResult = handler({ G, charId, abilityId, selectedTargets });
+  const rawResult = handler({ G, charId, abilityId, selectedTargets, roleClaimId });
   const result = {
     targetedCharacterIds: rawResult?.targetedCharacterIds ?? [],
   };

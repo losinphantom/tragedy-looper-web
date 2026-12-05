@@ -1,3 +1,4 @@
+import { getNinjaClaimChoices } from '../revealTracker';
 import { CHARACTERS, findIncidentById } from '@tragedy/domain';
 
 import { ALL_LOCATIONS, getMovementDestination, type LocationId } from '../data/boardGraph';
@@ -185,6 +186,10 @@ export function buildIncidentTargetSlots(
   const incidentLocationId = getIncidentLocationId(G, culpritId) ?? culprit?.locationId;
 
   switch (incidentId) {
+    case 'confession': {
+      const choices = getNinjaClaimChoices(G, culpritId);
+      return choices.length > 1 ? [{ slotId: 'roleClaim', label: '公开身份', kind: 'choice', eligibleChoices: choices }] : [];
+    }
     case 'murder':
     case 'impulse_murder':
       if (!incidentLocationId) return [];

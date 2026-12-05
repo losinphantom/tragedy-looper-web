@@ -11,11 +11,11 @@ import { getLocalAliveOthers, resolveTarget } from './local';
 import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 export const tempWorkerGoodwillHandlers: GoodwillHandlerRegistry = {
-  temp_worker_question_gw2: ({ G, charId, selectedTargets }) => {
+  temp_worker_question_gw2: ({ G, charId, selectedTargets, roleClaimId }) => {
     const role = getEffectiveRoleId(G, charId);
     if (role) {
-      recordRevealedRole(G, charId, role);
-      G.publicLog.push(`📋 ${charId}（临时工？）身份公开为 ${role}`);
+      const declared = recordRevealedRole(G, charId, role, roleClaimId);
+      G.publicLog.push(`📋 ${charId}（临时工？）身份公开为 ${declared}`);
     }
 
     const self = G.v1.characters[charId];

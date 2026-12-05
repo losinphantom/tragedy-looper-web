@@ -82,6 +82,24 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
                 </div>
                 {activeSlots.map(slot => {
                   const options = buildIncidentSidebarSlotOptions(incident.incidentId, slot, incTargets[interactionId]);
+                  if (slot.slotId === 'roleClaim') return (
+                    <select
+                      key={slot.slotId}
+                      aria-label={slot.label}
+                      value={selections?.[slot.slotId] ?? ''}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setIncTargets(previous => ({
+                          ...previous,
+                          [interactionId]: { ...previous[interactionId], [slot.slotId]: value },
+                        }));
+                      }}
+                      className="mt-2 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-sm text-white"
+                    >
+                      <option value="" disabled>{slot.label}</option>
+                      {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                    </select>
+                  );
                   return (
                     <div key={`${interactionId}:${slot.slotId}`} className="mt-1.5">
                       <div className="mb-1 text-[9px] font-bold text-red-300/70">{slot.label}</div>

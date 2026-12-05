@@ -1,4 +1,4 @@
-import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getGoodwillNinjaClaimChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -610,6 +610,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
             informerAnswers: isMastermind
                 && interactionState.goodwillPanel.currentDeclaration?.abilityId === 'informant_gw5'
               ? getInformerAnswerChoices(_realG, interactionState.goodwillPanel.currentDeclaration.selectedTargets?.rule)
+              : undefined,
+            roleClaims: isMastermind && interactionState.goodwillPanel.currentDeclaration
+              ? getGoodwillNinjaClaimChoices(_realG, interactionState.goodwillPanel.currentDeclaration)
               : undefined,
           }}
           incidentPanel={lightOfHope ? { visible: false, entries: [] } : interactionState.incidentPanel}

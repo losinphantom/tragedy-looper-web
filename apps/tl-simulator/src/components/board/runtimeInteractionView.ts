@@ -65,6 +65,7 @@ export type GoodwillPanelViewModel = {
   phase: GoodwillInteraction['phase'];
   eligibleAbilities: GoodwillInteraction['eligibleAbilities'];
   currentDeclaration: GoodwillInteraction['currentDeclaration'];
+  roleClaims?: Array<{ id: string; label: string }>;
   informerAnswers?: Array<{ id: string; label: string }>;
   observerCharacterId?: string;
   observerAbilityId?: string;

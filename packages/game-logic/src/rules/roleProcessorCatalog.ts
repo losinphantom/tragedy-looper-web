@@ -1614,7 +1614,7 @@ const mzRoleProcessors: RuleProcessor[] = [
     },
   },
 
-  // 忍者虚假宣称：已在 revealTracker.ts recordRevealedRole 中接线
+  // 忍者虚假宣称：由公开身份的裁定交互处理
   { ruleId: 'mz_ninja_false_claim', check() { return ok(false, '忍者虚假宣称已在 revealTracker 接线'); }, execute() {} },
 
   // 预言家：剧作家不可以往该角色身上设置任何行动牌

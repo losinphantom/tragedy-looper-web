@@ -205,3 +205,5 @@ export { canSkipToFinalGuess } from './finalGuessPolicy';
 export { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 
 export { getInformerAnswerChoices } from './rules/informerGoodwill';
+
+export { getGoodwillNinjaClaimChoices } from './revealTracker';

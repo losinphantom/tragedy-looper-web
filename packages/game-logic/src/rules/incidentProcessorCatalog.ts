@@ -832,9 +832,9 @@ const mzIncidentProcessors: RuleProcessor[] = [
       if (shouldSkipIncidentByImmunity(ctx) || shouldSkipIncidentByRemoval(ctx)) return;
       const culpritId = ctx.incident!.culpritId;
       const roleId = getEffectiveRoleId(ctx.G, culpritId) || ctx.G.v1.hiddenRoles?.[culpritId] || 'person';
-      recordRevealedRole(ctx.G, culpritId, roleId);
-      ctx.G.publicLog.push(`📜 ${cn(culpritId)} 自白了自己的身份`);
-      ctx.G.fullLog.push(`[事件] 自白：${cn(culpritId)} 公开身份为 ${ctx.G.v1.loopState.revealedRoles[culpritId]}`);
+      const declared = recordRevealedRole(ctx.G, culpritId, roleId, ctx.selectedTargets?.roleClaim);
+      ctx.G.publicLog.push(`📜 ${cn(culpritId)} 自白：${declared}`);
+      ctx.G.fullLog.push(`[事件] 自白：${cn(culpritId)} 真实身份 ${roleId}，公开身份 ${declared}`);
     },
   },
 

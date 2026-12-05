@@ -1,3 +1,4 @@
+import { getGoodwillNinjaClaimChoices, getNinjaClaimChoices } from './revealTracker';
 import { getInformerAnswerChoices, getInformerSubplotCatalog } from './rules/informerGoodwill';
 import { buildClassRepGoodwillTargetSlots, buildTransferStudentGoodwillTargetSlots, canUseShrineMaidenThreeGoodwill } from './rules/moduleInteractionBuilders';
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
@@ -2509,6 +2510,8 @@ function buildIncidentAnnouncementPayloads(
   }>();
 
   orderedSlotIds.forEach((slotId, order) => {
+    // Confession announces the same declared identity in its effect for all roles.
+    if (slotId === 'roleClaim') return;
     const selected = selectedTargets?.[slotId];
     if (!selected) return;
 
@@ -2645,7 +2648,7 @@ const declareAbility: Move<TragedyGameState> = (
 const resolveAbility: Move<TragedyGameState> = (
   { G, ctx, playerID },
   allowed: boolean,
-  informerAnswerId?: string,
+  answerId?: string,
 ) => {
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'goodwill_window' || typeof allowed !== 'boolean') return INVALID_MOVE;
@@ -2682,18 +2685,23 @@ const resolveAbility: Move<TragedyGameState> = (
   }
   const declaredTargets = goodwillInteraction.currentDeclaration.selectedTargets;
   let informerAnswer: string | undefined;
+  let roleClaimId: string | undefined;
+  const claimChoices = allowed ? getGoodwillNinjaClaimChoices(G, goodwillInteraction.currentDeclaration) : [];
   if (abilityId === 'informant_gw5' && allowed) {
     if (!getInformerSubplotCatalog(G).some(plot => plot.id === declaredTargets?.rule)) return INVALID_MOVE;
     const choices = getInformerAnswerChoices(G, declaredTargets?.rule);
     if (choices.length > 0) {
-      informerAnswer = choices.find(plot => plot.id === informerAnswerId)?.label;
+      informerAnswer = choices.find(plot => plot.id === answerId)?.label;
       if (!informerAnswer) return INVALID_MOVE;
     } else {
-      if (informerAnswerId !== undefined) return INVALID_MOVE;
+      if (answerId !== undefined) return INVALID_MOVE;
       // A script with only the declared subplot has no different title to give.
       informerAnswer = '没有其他支线';
     }
-  } else if (informerAnswerId !== undefined) {
+  } else if (claimChoices.length > 1) {
+    if (!claimChoices.some(choice => choice.id === answerId)) return INVALID_MOVE;
+    roleClaimId = answerId;
+  } else if (answerId !== undefined) {
     return INVALID_MOVE;
   }
   const publicFocusTarget = getPublicGoodwillFocusTarget(
@@ -2712,7 +2720,8 @@ const resolveAbility: Move<TragedyGameState> = (
   if (allowed) {
     const goodwillSnapshot = snapshotGameState(G);
     const result = executeGoodwillAbility(G, characterId, abilityId,
-      informerAnswerId === undefined ? declaredTargets : { ...declaredTargets, answer: informerAnswerId });
+      abilityId === 'informant_gw5' && answerId !== undefined ? { ...declaredTargets, answer: answerId } : declaredTargets,
+      roleClaimId);
     spellcasterChoice = result.followUp === 'spellcaster_ex';
     const publicFact = appendProjectedTimelineFact(G, {
       type: 'ability_resolved',
@@ -3111,6 +3120,12 @@ function settleIncident(
   const triggered = triggerStatus.shouldTrigger;
 
   const usedSelections = selectedTargets || {};
+  const claimChoices = triggered && incident.incidentId === 'confession'
+    ? getNinjaClaimChoices(G, incident.culpritId) : [];
+  const claim = usedSelections.roleClaim;
+  if (claimChoices.length > 1 ? !claimChoices.some(choice => choice.id === claim) : claim !== undefined) {
+    return INVALID_MOVE;
+  }
   const isBreakthrough = incident.incidentId === 'breaking_the_board'
     && G.scriptOpen?.tragedySetId === 'midnight_zone';
   const waitsForLeader = triggered && (incident.incidentId === 'light_of_hope' || isBreakthrough);
@@ -3123,6 +3138,7 @@ function settleIncident(
 
   if (triggered) {
     for (const slot of waitsForLeader ? [] : incident.targetSlots) {
+      if (slot.slotId === 'roleClaim') continue; // Already validated against the current roster.
       const selected = usedSelections[slot.slotId];
       const hasEligibleChoice = (slot.eligibleCharacterIds?.length || 0) > 0
         || (slot.eligibleLocationIds?.length || 0) > 0

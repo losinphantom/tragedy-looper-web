@@ -6,6 +6,7 @@ import { getConspiracyActivitySlotIds, type ModuleInteractionDescriptors, valida
 import {
   buildBrainIntrigueAbilityTargetSlots,
   buildConspiracyTheoristTargetSlots,
+  buildMikoGoodwillTargetSlots,
 } from '../../moduleInteractionBuilders';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { midnightZoneIncidentProcessors } from './incidents';
@@ -73,6 +74,10 @@ export const moduleManifest: ModuleManifest = {
   },
   incidentHooks: {
     before_threshold: incidentBeforeThresholdHooks,
+  },
+  goodwillHooks: {
+    leaderTargetSlots: [({ G, charId, abilityId }) => abilityId === 'miko_gw5'
+      ? buildMikoGoodwillTargetSlots({ G, characterId: charId, ruleId: abilityId }) : null],
   },
   interactionDescriptors,
 };

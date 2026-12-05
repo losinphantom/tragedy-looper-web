@@ -7988,22 +7988,24 @@ describe('script playability gate', () => {
     expect(G.v1.loopState.abilityUsage.__removed_from_board_office_worker).toBeUndefined();
   });
 
-  it('lets MZ ninja confession use false claim through reveal tracking', () => {
+  it('lets MZ ninja confession use a selected script role without changing the true role', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.scriptOpen = { tragedySetId: 'midnight_zone' } as any;
     G.v1.characters = {
       office_worker: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
     };
-    G.v1.hiddenRoles = { office_worker: 'ninja' };
+    G.v1.hiddenRoles = { office_worker: 'ninja', doctor: 'factor' };
     G.v1.activeRuleDefinitions = buildActiveRules('midnight_zone', [], G.v1.hiddenRoles, []);
 
     getProcessor('mz_incident_confession')!.execute({
       G,
       timing: 'incident_resolve',
       incident: { day: 1, incidentId: 'confession', culpritId: 'office_worker' },
+      selectedTargets: { roleClaim: 'factor' },
     });
 
-    expect(G.v1.loopState.revealedRoles.office_worker).toBe('serial_killer');
+    expect(G.v1.loopState.revealedRoles.office_worker).toBe('factor');
+    expect(G.v1.hiddenRoles.office_worker).toBe('ninja');
   });
 
   it('reveals a dead ninja as ninja for forensic_scientist_gw5', () => {

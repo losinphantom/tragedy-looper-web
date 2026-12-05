@@ -5,7 +5,7 @@ import {
   noGoodwillTargets,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
-import { recordRevealedRole } from '../../../revealTracker';
+import { getGoodwillRoleRevealTarget, recordRevealedRole } from '../../../revealTracker';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { markWorldShiftThisDay } from '../../ahrWorldShift';
 import { isOncePerLoopCharacterGoodwillAbility } from './shared';
@@ -22,25 +22,15 @@ export const mikoGoodwillHandlers: GoodwillHandlerRegistry = {
 
     return noGoodwillTargets();
   },
-  miko_gw5: ({ G, charId, selectedTargets }) => {
-    const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
-
-    const others = Object.entries(G.v1.characters)
-      .filter(([id, ch]) => id !== charId && ch.locationId === self.locationId && ch.alive)
-      .map(([id]) => id);
-    const explicitTarget = selectedTargets?.target;
-    const target = explicitTarget && others.includes(explicitTarget)
-      ? explicitTarget
-      : others.find(id => getEffectiveRoleId(G, id) && !G.v1.loopState.revealedRoles[id]);
-
+  miko_gw5: ({ G, charId, abilityId, selectedTargets, roleClaimId }) => {
+    const target = getGoodwillRoleRevealTarget(G, { characterId: charId, abilityId, selectedTargets });
     if (!target) return noGoodwillTargets();
 
-    const role = getEffectiveRoleId(G, target);
+    const role = getEffectiveRoleId(G, target) ?? (G.scriptOpen?.tragedySetId === 'midnight_zone' ? 'person' : undefined);
     if (!role) return noGoodwillTargets();
 
-    recordRevealedRole(G, target, role);
-    G.publicLog.push(`📋 ${charId}（巫女）使用友好能力：${target} 身份公开为 ${role}`);
+    const declared = recordRevealedRole(G, target, role, roleClaimId);
+    G.publicLog.push(`📋 ${charId}（巫女）使用友好能力：${target} 身份公开为 ${declared}`);
     if (isOncePerLoopCharacterGoodwillAbility(charId, 'miko_gw5')) {
       markWorldShiftThisDay(G, `goodwill:${charId}.miko_gw5`);
     }

@@ -54,6 +54,8 @@ export interface LoopState {
   revealedRoles: Record<string, string>;  // characterId → roleId
   /** Publicly revealed rule IDs that should remain visible after notification */
   revealedRules: string[];
+  /** Midnight Zone declarations named at any time during this loop. */
+  declaredRoleIds?: string[];
   /** Publicly revealed incident culprits keyed by `${day}_${incidentId}` */
   revealedIncidentCulprits: Record<string, string>;
   /** Incidents that already fired this loop */
@@ -522,6 +524,7 @@ export const TragedyLooper: Game<TragedyGameState> = {
     resolveIncident: { move: moves.resolveIncident, redact: true, client: false },
     playCard: { move: moves.playCard, redact: true },
     advancePhase: { move: moves.advancePhase, redact: true },
+    resolveAbility: { move: moves.resolveAbility, redact: true, client: false },
     confirmAbility: { move: moves.confirmAbility, redact: true, client: false },
     skipAbility: { move: moves.skipAbility, redact: true, client: false },
     confirmLoopResult: { move: moves.confirmLoopResult, redact: true, client: false },

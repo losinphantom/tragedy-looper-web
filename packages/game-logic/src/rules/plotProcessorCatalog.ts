@@ -1045,13 +1045,13 @@ const theSealedItemMzLoss: RuleProcessor = {
 
 // 绝密报告：轮回中公开过主谋/不安定因子/魔术师身份 → 败北
 // 绝密报告：轮回中公开过主谋/不安定因子/魔术师身份 → 败北
-// 使用已有的 loopState.revealedRoles (charId → roleId) 追踪已公开身份
+// 任何一次公开声明都算，即使随后改口。
 const topSecretReportLoss: RuleProcessor = {
   ruleId: 'top_secret_report_loop_end_loss',
   check(ctx: RuleContext): RuleCheckResult {
     const revealedMap = ctx.G.v1.loopState?.revealedRoles ?? {};
     const forbidden = ['brain', 'factor', 'magician'];
-    const revealedRoleNames = Object.values(revealedMap);
+    const revealedRoleNames = [...(ctx.G.v1.loopState.declaredRoleIds ?? []), ...Object.values(revealedMap)];
     const found = forbidden.filter(r => revealedRoleNames.includes(r));
     const triggered = found.length > 0;
     return {
