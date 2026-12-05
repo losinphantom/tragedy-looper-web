@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { getCharLabel } from './boardHelpers';
-import { buildIncidentSidebarSlotOptions, needsIncidentTargetSelection } from './sidebar/sidebarInteractionHelpers';
+import { buildIncidentSidebarSlotOptions, getIncidentSidebarSelections, getIncidentSidebarSlots, needsIncidentTargetSelection } from './sidebar/sidebarInteractionHelpers';
 import { InteractionDock, InteractionNotice } from './InteractionDock';
 import { getIncidentLabel } from '@tragedy/domain';
 import type { IncidentPanelViewModel } from './runtimeInteractionView';
@@ -50,6 +50,8 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({
       <div className="space-y-3">
         {entries.map((inc) => {
           const key = incidentKey(inc);
+          const selections = selectedTarget[key];
+          const activeSlots = getIncidentSidebarSlots(inc.incidentId, inc.targetSlots, selections);
           return (
             <div
               key={key}
@@ -66,7 +68,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({
                 </div>
               </div>
 
-              {(inc.targetSlots || []).map(slot => {
+              {activeSlots.map(slot => {
                 const options = buildIncidentSidebarSlotOptions(inc.incidentId, slot, selectedTarget[key]);
                 return (
                   <div key={`${key}:${slot.slotId}`} className="mt-3 flex flex-wrap gap-1.5">
@@ -94,7 +96,7 @@ export const IncidentPanel: React.FC<IncidentPanelProps> = ({
 
               <div className="mt-3 flex gap-2">
                 <button
-                  onClick={() => moves.resolveIncident(key, true, selectedTarget[key] || {})}
+                  onClick={() => moves.resolveIncident(key, true, getIncidentSidebarSelections(inc.incidentId, selections))}
                   disabled={needsIncidentTargetSelection(inc.incidentId, inc.targetSlots, selectedTarget[key])}
                   className="flex-1 rounded-xl border border-gold-600/50 bg-gold-800 px-3 py-2 text-xs font-black uppercase tracking-wider text-white transition-all hover:bg-gold-700 disabled:cursor-not-allowed disabled:opacity-40"
                 >

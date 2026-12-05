@@ -20,6 +20,7 @@ export type {
 export { moves } from './moves';
 export { phases } from './phases';
 export { getLivingBoardCharacterIds } from './runtime/interactions';
+export { getConspiracyActivitySlotIds } from './rules/moduleInteraction';
 export {
   ResultAnnouncementPayloadSchema,
 } from './resultAnnouncementSchema';

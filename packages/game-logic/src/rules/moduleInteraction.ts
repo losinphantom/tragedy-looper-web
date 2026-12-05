@@ -124,3 +124,10 @@ export function getImaginaryIncidentRequiredSlotIds(
   }
   return ['incidentChoice'];
 }
+
+
+export function getConspiracyActivitySlotIds(selectedTargets: Record<string, string>): string[] {
+  if (selectedTargets.incidentChoice === 'missing_person') return ['incidentChoice', 'location'];
+  if (selectedTargets.incidentChoice === 'serial_murder') return ['incidentChoice', 'target'];
+  return ['incidentChoice'];
+}

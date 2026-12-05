@@ -1,3 +1,4 @@
+import { getConspiracyActivitySlotIds } from '@tragedy/game-logic';
 import { getCharLabel, getTokenTypeLabel, LOCATION_LABELS_MAP } from '../boardHelpers';
 
 export type SidebarInteractionMoves = {
@@ -86,12 +87,31 @@ export function buildIncidentSidebarSlotOptions(
   return options;
 }
 
+export function getIncidentSidebarSlots(
+  incidentId: string,
+  slots: SidebarTargetSlot[],
+  selections: Record<string, string> = {},
+): SidebarTargetSlot[] {
+  if (incidentId !== 'conspiracy_activity') return slots;
+  const activeIds = getConspiracyActivitySlotIds(selections);
+  return slots.filter(slot => activeIds.includes(slot.slotId));
+}
+
+export function getIncidentSidebarSelections(
+  incidentId: string,
+  selections: Record<string, string> = {},
+): Record<string, string> {
+  if (incidentId !== 'conspiracy_activity') return selections;
+  const activeIds = getConspiracyActivitySlotIds(selections);
+  return Object.fromEntries(Object.entries(selections).filter(([id]) => activeIds.includes(id)));
+}
+
 export function needsIncidentTargetSelection(
   incidentId: string,
   slots: SidebarTargetSlot[],
   selections: Record<string, string> = {},
 ): boolean {
-  return slots.some(slot => {
+  return getIncidentSidebarSlots(incidentId, slots, selections).some(slot => {
     const options = buildIncidentSidebarSlotOptions(incidentId, slot, selections);
     return buildSidebarSlotOptions(slot).length > 0 && !options.some(option => option.id === selections[slot.slotId]);
   });

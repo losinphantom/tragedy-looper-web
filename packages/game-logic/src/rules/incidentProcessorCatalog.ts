@@ -17,10 +17,9 @@ import { getCharVal } from '../utils/effectiveValues';
 import {
   blockLocationUntilDay,
   canCharacterMoveBetween,
-  isPrintedLocationAllowed,
   lockCharacterMovementOnDay,
 } from '../runtime/movementRestrictions';
-import { getIncidentLocationId, getIncreasingUneaseTargets, getPossibleBlockadeLocationIds } from '../runtime/incidents';
+import { getIncidentLocationId, getIncreasingUneaseTargets, getMissingPersonDestinationIds, getPossibleBlockadeLocationIds } from '../runtime/incidents';
 import { recordRevealedRole } from '../revealTracker';
 import { applyCharacterTokenDelta } from './ahrState';
 import { markWorldShiftThisDay } from './ahrWorldShift';
@@ -282,8 +281,7 @@ export const incidentProcessors: RuleProcessor[] = [
       const c = ctx.G.v1.characters[culpritId];
       if (!c) return;
 
-      const legalLocations = Object.keys(ctx.G.v1.locations)
-        .filter(locationId => locationId === c.locationId || isPrintedLocationAllowed(ctx.G, culpritId, locationId));
+      const legalLocations = getMissingPersonDestinationIds(ctx.G, culpritId);
       const target = ctx.selectedTargets?.location && legalLocations.includes(ctx.selectedTargets.location)
         ? ctx.selectedTargets.location
         : legalLocations.includes(c.locationId)
@@ -976,44 +974,11 @@ const mzIncidentProcessors: RuleProcessor[] = [
       return ok(true, '阴谋活动：剧作家选择连续杀人或失踪效果', true);
     },
     execute(ctx) {
-      if (shouldSkipIncidentByImmunity(ctx) || shouldSkipIncidentByRemoval(ctx)) return;
-      const culpritId = ctx.incident!.culpritId;
-      const choice = ctx.selectedTargets?.incidentChoice ?? 'serial_murder';
-      if (choice === 'missing_person') {
-        const c = ctx.G.v1.characters[culpritId];
-        if (!c) return;
-        const legalLocations = Object.keys(ctx.G.v1.locations);
-        const targetLocation = ctx.selectedTargets?.location && legalLocations.includes(ctx.selectedTargets.location)
-          ? ctx.selectedTargets.location
-          : legalLocations.includes(c.locationId)
-            ? c.locationId
-            : legalLocations[0] ?? c.locationId;
-
-        c.locationId = targetLocation;
-        ctx.G.publicLog.push(`📍 ${cn(culpritId)} 被移动到 ${LOC_CN[targetLocation] || targetLocation}`);
-
-        const loc = ctx.G.v1.locations[targetLocation];
-        if (loc) {
-          addToken(loc, 'intrigue', 1);
-          ctx.G.publicLog.push(`🔮 ${LOC_CN[targetLocation] || targetLocation} 获得 1 密谋`);
-        }
-        ctx.G.fullLog.push(`[事件] 阴谋活动（失踪）：${cn(culpritId)} 移动到 ${LOC_CN[targetLocation] || targetLocation}，放置 1 密谋`);
-      } else {
-        // 连续杀人效果：同区域杀 1 名角色
-        const others = aliveCharsAtIncidentLocation(ctx, culpritId, { excludeId: culpritId });
-        const targetId = ctx.selectedTargets?.target && others.includes(ctx.selectedTargets.target)
-          ? ctx.selectedTargets.target
-          : others[0];
-        if (targetId) {
-          const deaths: string[] = [];
-          if (killCharacter(ctx, targetId, INCIDENT_KILL_OPTIONS)) deaths.push(targetId);
-          applyIncidentDeathLinks(ctx, deaths);
-          ctx.G.fullLog.push(`[事件] 阴谋活动（连续杀人）：${cn(targetId)} 被杀害`);
-        } else {
-          ctx.G.publicLog.push('📋 阴谋活动发生但无现象');
-          ctx.G.fullLog.push('[事件] 阴谋活动（连续杀人）：无可杀目标');
-        }
-      }
+      const choice = ctx.selectedTargets?.incidentChoice;
+      const effectId = choice === 'missing_person' ? 'incident_missing_person_effect'
+        : choice === 'serial_murder' ? 'incident_murder_effect' : null;
+      // Only delegate the effect, not the occurrence or any post-incident hooks.
+      if (effectId) incidentProcessors.find(processor => processor.ruleId === effectId)!.execute(ctx);
     },
   },
 ];

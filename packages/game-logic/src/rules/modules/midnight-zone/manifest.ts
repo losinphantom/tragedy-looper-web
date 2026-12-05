@@ -2,7 +2,7 @@ import { MZ_INCIDENTS, MZ_PLOTS, MZ_ROLES, getScriptsByModule } from '@tragedy/d
 
 import type { ModuleManifest } from '../../moduleManifest';
 import type { ModuleIncidentTriggerHook } from '../../moduleIncident';
-import { type ModuleInteractionDescriptors, validateDistinctSelections } from '../../moduleInteraction';
+import { getConspiracyActivitySlotIds, type ModuleInteractionDescriptors, validateDistinctSelections } from '../../moduleInteraction';
 import {
   buildBrainIntrigueAbilityTargetSlots,
   buildConspiracyTheoristTargetSlots,
@@ -20,7 +20,14 @@ const interactionDescriptors: ModuleInteractionDescriptors = {
     brain_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
     conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
   },
+  incidentRequiredSlotIds: {
+    conspiracy_activity: ({ selectedTargets, targetSlots }) => getConspiracyActivitySlotIds(selectedTargets)
+      .filter(id => id !== 'target' || targetSlots.some(slot =>
+        slot.slotId === 'target' && (slot.eligibleCharacterIds?.length ?? 0) > 0)),
+  },
   incidentSelectionValidators: {
+    conspiracy_activity: ({ selectedTargets }) => Object.keys(selectedTargets)
+      .every(id => getConspiracyActivitySlotIds(selectedTargets).includes(id)),
     increasing_unease: ({ selectedTargets }) => validateDistinctSelections(selectedTargets, 'paranoiaTarget', 'intrigueTarget'),
   },
 };

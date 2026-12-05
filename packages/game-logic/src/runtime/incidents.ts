@@ -123,7 +123,7 @@ export function getIncidentTriggerValue(
   const culprit = G.v1.characters[culpritId];
   if (!culprit) return 0;
 
-  if (incidentId === 'imaginary_incident') {
+  if (incidentId === 'imaginary_incident' || incidentId === 'conspiracy_activity') {
     return getToken(culprit, 'intrigue');
   }
 
@@ -169,6 +169,12 @@ export function getFarawayMurderTargetIds(G: TragedyGameState): string[] {
     .map(([id]) => id);
 }
 
+export function getMissingPersonDestinationIds(G: TragedyGameState, culpritId: string): string[] {
+  const currentLocationId = G.v1.characters[culpritId]?.locationId;
+  return ALL_LOCATIONS.filter(locationId => G.v1.locations[locationId]
+    && (locationId === currentLocationId || isPrintedLocationAllowed(G, culpritId, locationId)));
+}
+
 export function buildIncidentTargetSlots(
   G: TragedyGameState,
   incidentId: string,
@@ -202,12 +208,9 @@ export function buildIncidentTargetSlots(
         slotId: 'location',
         label: '目的地',
         kind: 'location',
-        eligibleLocationIds: ALL_LOCATIONS.filter(
-          locationId => locationId === culprit?.locationId || isPrintedLocationAllowed(G, culpritId, locationId),
-        ),
+        eligibleLocationIds: getMissingPersonDestinationIds(G, culpritId),
       }];
     case 'conspiracy_activity': {
-      const legalLocations = Object.keys(G.v1.locations);
       return [
         {
           slotId: 'incidentChoice',
@@ -224,7 +227,8 @@ export function buildIncidentTargetSlots(
           kind: 'character',
           eligibleCharacterIds: incidentLocationId
             ? Object.entries(G.v1.characters)
-              .filter(([id, c]) => id !== culpritId && c.alive && c.locationId === incidentLocationId)
+              .filter(([id, c]) => id !== culpritId && c.alive && c.locationId === incidentLocationId
+                && !G.v1.loopState.abilityUsage[`__removed_from_board_${id}`]?.usedThisLoop)
               .map(([id]) => id)
             : [],
         },
@@ -232,7 +236,7 @@ export function buildIncidentTargetSlots(
           slotId: 'location',
           label: '目的地',
           kind: 'location',
-          eligibleLocationIds: legalLocations.length > 0 ? legalLocations : ALL_LOCATIONS,
+          eligibleLocationIds: getMissingPersonDestinationIds(G, culpritId),
         },
       ];
     }

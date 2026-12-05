@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { IncidentPanel } from './IncidentPanel';
-import { buildIncidentSidebarSlotOptions, needsIncidentTargetSelection } from './sidebar/sidebarInteractionHelpers';
+import { buildIncidentSidebarSlotOptions, getIncidentSidebarSelections, getIncidentSidebarSlots, needsIncidentTargetSelection } from './sidebar/sidebarInteractionHelpers';
 import { IncidentResolutionPanel } from './sidebar/IncidentResolutionPanel';
 import type { IncidentPanelViewModel } from './runtimeInteractionView';
 
@@ -60,4 +60,25 @@ it('only offers a different character for the second half of Increasing Unease',
     .toEqual(['doctor']);
   expect(needsIncidentTargetSelection('increasing_unease', slots, { ...selections, intrigueTarget: 'patient' })).toBe(true);
   expect(needsIncidentTargetSelection('increasing_unease', slots, { ...selections, intrigueTarget: 'doctor' })).toBe(false);
+});
+
+
+it('only requires and submits the active Conspiracy Activity branch', () => {
+  const id = 'conspiracy_activity';
+  const slots = [
+    { slotId: 'incidentChoice', label: '结算事件', kind: 'choice',
+      eligibleChoices: [{ id: 'serial_murder', label: '连续杀人' }, { id: 'missing_person', label: '失踪' }] },
+    { slotId: 'target', label: '被害者', kind: 'character', eligibleCharacterIds: ['girl_student'] },
+    { slotId: 'location', label: '目的地', kind: 'location', eligibleLocationIds: ['school'] },
+  ];
+  expect(getIncidentSidebarSlots(id, slots).map(slot => slot.slotId)).toEqual(['incidentChoice']);
+  expect(needsIncidentTargetSelection(id, slots)).toBe(true);
+  expect(needsIncidentTargetSelection(id, slots, { incidentChoice: 'missing_person' })).toBe(true);
+  const choices = { target: 'girl_student', location: 'school' };
+  for (const [incidentChoice, required] of [['missing_person', 'location'], ['serial_murder', 'target']]) {
+    const selected = { incidentChoice, ...choices };
+    expect(getIncidentSidebarSlots(id, slots, selected).map(slot => slot.slotId)).toEqual(['incidentChoice', required]);
+    expect(needsIncidentTargetSelection(id, slots, { incidentChoice, [required]: choices[required as keyof typeof choices] })).toBe(false);
+    expect(getIncidentSidebarSelections(id, selected)).toEqual({ incidentChoice, [required]: choices[required as keyof typeof choices] });
+  }
 });

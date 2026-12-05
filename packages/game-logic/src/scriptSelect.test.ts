@@ -7983,11 +7983,11 @@ describe('script playability gate', () => {
       G,
       timing: 'incident_resolve',
       incident: { day: 1, incidentId: 'conspiracy_activity', culpritId: 'office_worker' },
-      selectedTargets: { incidentChoice: 'missing_person', location: 'school' },
+      selectedTargets: { incidentChoice: 'missing_person', location: 'hospital' },
     });
 
-    expect(G.v1.characters.office_worker.locationId).toBe('school');
-    expect(getToken(G.v1.locations.school, 'intrigue')).toBe(1);
+    expect(G.v1.characters.office_worker.locationId).toBe('hospital');
+    expect(getToken(G.v1.locations.hospital, 'intrigue')).toBe(1);
     expect(G.v1.loopState.abilityUsage.__removed_from_board_office_worker).toBeUndefined();
   });
 

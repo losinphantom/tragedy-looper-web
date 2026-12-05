@@ -4,6 +4,8 @@ import { getIncidentLabel } from '@tragedy/domain';
 import type { ButterflyChoicePanelViewModel, IncidentPanelViewModel } from '../runtimeInteractionView';
 import {
   buildIncidentSidebarSlotOptions,
+  getIncidentSidebarSelections,
+  getIncidentSidebarSlots,
   needsIncidentTargetSelection,
   type SidebarInteractionMoves,
   type SidebarTargetSelections,
@@ -67,7 +69,9 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
         <div className="space-y-2">
           {incidentPanel.entries.map((incident) => {
             const interactionId = incident.id;
-            const missingTargets = needsIncidentTargetSelection(incident.incidentId, incident.targetSlots, incTargets[interactionId]);
+            const selections = incTargets[interactionId];
+            const activeSlots = getIncidentSidebarSlots(incident.incidentId, incident.targetSlots, selections);
+            const missingTargets = needsIncidentTargetSelection(incident.incidentId, incident.targetSlots, selections);
             return (
               <div key={interactionId} className="rounded-lg border border-red-800/30 bg-obsidian-900/60 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
@@ -76,7 +80,7 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
                     <div className="text-[9px] text-slate-500">犯人: {incident.culpritId ? getCharLabel(incident.culpritId) : '无'}</div>
                   </div>
                 </div>
-                {incident.targetSlots.map(slot => {
+                {activeSlots.map(slot => {
                   const options = buildIncidentSidebarSlotOptions(incident.incidentId, slot, incTargets[interactionId]);
                   return (
                     <div key={`${interactionId}:${slot.slotId}`} className="mt-1.5">
@@ -107,7 +111,7 @@ export const IncidentResolutionPanel: React.FC<IncidentResolutionPanelProps> = (
                 })}
                 <div className="mt-2 flex gap-2">
                   <button
-                    onClick={() => interactionMoves.resolveIncident(interactionId, true, incTargets[interactionId] || {})}
+                    onClick={() => interactionMoves.resolveIncident(interactionId, true, getIncidentSidebarSelections(incident.incidentId, selections))}
                     disabled={missingTargets}
                     className="flex-1 rounded-lg border border-red-600/50 bg-red-800 py-1.5 text-[10px] font-black text-white transition-all hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
