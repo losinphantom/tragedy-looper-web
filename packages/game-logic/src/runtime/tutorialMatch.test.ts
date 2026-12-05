@@ -84,8 +84,15 @@ it.each([
         case 'mastermind_plan': playThree(mastermind, '0'); break;
         case 'protagonist_plan': playThree(protagonist, '1'); break;
         case 'day_end': {
+          if (automatic && scenario === 'survive' && G.day === 1) {
+            expect(Object.values(G.v1.characters).every(character => character.tokens.paranoia === 0)).toBe(true);
+            expect(G.v1.loopState.triggeredIncidents).not.toContain(1);
+            const resolution = protagonist.getState()!.G.v1.timeline.facts.find(fact =>
+              fact.source.id === 'settleAutomaticIncident' && fact.gameTime.day === 1);
+            expect(resolution?.payload).toMatchObject({ outcome: 'incident_not_triggered' });
+          }
           if (automatic && scenario === 'survive' && G.day === 3) {
-            expect(incidentDays).toEqual([1]);
+            expect(incidentDays).toEqual([]);
             expect(state().G.v1.loopState.triggeredIncidents).toContain(3);
             expect(Object.values(G.v1.characters).every(character => character.alive)).toBe(true);
             const before = protagonist.getState()!.G;
@@ -217,7 +224,7 @@ it.each([
     expect(rumorUses).toBe(scenario === 'survive' ? 1 : scenario === 'key_person' ? 3 : 0);
     if (scenario === 'survive' || pass) {
       if (pass) expect(passedNightChoices).toBe(4);
-      expect(incidentDays).toEqual(automatic ? [1] : [1, 3]);
+      expect(incidentDays).toEqual(automatic ? [] : [1, 3]);
       expect(state().G.day).toBe(4);
       expect(protagonist.getState()!.G.v1.winner).toBe('protagonist');
     } else {

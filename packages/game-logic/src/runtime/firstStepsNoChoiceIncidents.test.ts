@@ -6,9 +6,10 @@ import { buildActiveRules } from '../scriptLoader';
 import { createEmptyTokenBag } from '../utils/tokenHelpers';
 
 type IncidentOptions = {
-  type: 'hospital_incident' | 'murder';
+  type: 'hospital_incident' | 'murder' | 'increasing_unease';
   culprit?: 'girl_student' | 'boy_student';
   paranoiaThresholdMet?: boolean;
+  boyAtPrintedLimit?: boolean;
   hospitalIntrigue?: number;
   hospitalHasPair?: boolean;
   automatic?: boolean;
@@ -16,6 +17,7 @@ type IncidentOptions = {
 
 function openIncident({
   type, culprit = 'girl_student', paranoiaThresholdMet = true, hospitalIntrigue = 0,
+  boyAtPrintedLimit = paranoiaThresholdMet,
   hospitalHasPair = type === 'hospital_incident', automatic = true,
 }: IncidentOptions) {
   const game = {
@@ -38,7 +40,7 @@ function openIncident({
       G.v1.settings.autoResolve = automatic;
       G.v1.characters = {
         girl_student: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: paranoiaThresholdMet ? 3 : 1 } },
-        boy_student: { locationId: hospitalHasPair ? 'hospital' : 'shrine', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: paranoiaThresholdMet ? 2 : 1 } },
+        boy_student: { locationId: hospitalHasPair ? 'hospital' : 'shrine', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: boyAtPrintedLimit ? 2 : 1 } },
         patient: { locationId: 'hospital', alive: true, tokens: createEmptyTokenBag() },
         office_worker: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
       };
@@ -149,5 +151,56 @@ it('leaves manual Hospital Incident settlement alone', () => {
     expect(room.state().G.v1.characters.patient.alive).toBe(true);
     room.director.moves.resolveIncident('2_hospital_incident', true);
     expect(room.state().G.v1.characters.patient.alive).toBe(false);
+  } finally { room.close(); }
+});
+
+it('skips a definite Increasing Unease miss equally for different secret culprits', () => {
+  const opts = { type: 'increasing_unease', paranoiaThresholdMet: false } as const;
+  const a = openIncident({ ...opts, culprit: 'girl_student' });
+  const b = openIncident({ ...opts, culprit: 'boy_student' });
+  try {
+    const beforeA = expectAutomaticOutcome(a, false);
+    const beforeB = expectAutomaticOutcome(b, false);
+    expect(beforeA.ctx.phase).toBe('day_end');
+    expect(beforeA.ctx.phase).toBe(beforeB.ctx.phase);
+    expect(beforeA.G).toEqual(beforeB.G);
+    expect(a.resume().G).toEqual(b.resume().G);
+  } finally { a.close(); b.close(); }
+});
+
+it('keeps the same wait at the lowest printed limit and requires distinct targets if triggered', () => {
+  const opts = { type: 'increasing_unease', paranoiaThresholdMet: false, boyAtPrintedLimit: true } as const;
+  const misses = openIncident({ ...opts, culprit: 'girl_student' });
+  const occurs = openIncident({ ...opts, culprit: 'boy_student' });
+  try {
+    expect(misses.state().ctx.phase).toBe('incidents');
+    expect(occurs.state().ctx.phase).toBe('incidents');
+    expect(misses.state().G).toEqual(occurs.state().G);
+
+    const id = '2_increasing_unease';
+    const before = occurs.director.getState()!._stateID;
+    occurs.director.moves.resolveIncident(id, true);
+    occurs.director.moves.resolveIncident(id, true, { paranoiaTarget: 'patient', intrigueTarget: 'patient' });
+    expect(occurs.director.getState()!._stateID).toBe(before);
+
+    occurs.director.moves.resolveIncident(id, true, { paranoiaTarget: 'patient', intrigueTarget: 'office_worker' });
+    expect(occurs.state().G.v1.characters.patient.tokens.paranoia).toBe(2);
+    expect(occurs.state().G.v1.characters.patient.tokens.intrigue).toBe(0);
+    expect(occurs.state().G.v1.characters.office_worker.tokens.intrigue).toBe(1);
+    expect(occurs.state().G.v1.loopState.triggeredIncidents).toEqual([2]);
+
+    misses.director.moves.resolveIncident(id, false);
+    expect(misses.state().G.v1.loopState.triggeredIncidents).toEqual([]);
+    expect(misses.state().G.v1.characters.patient.tokens.paranoia).toBe(0);
+  } finally { misses.close(); occurs.close(); }
+});
+
+it('retains the manual Increasing Unease checkpoint below all limits', () => {
+  const room = openIncident({ type: 'increasing_unease', paranoiaThresholdMet: false, automatic: false });
+  try {
+    expect(room.state().ctx.phase).toBe('incidents');
+    room.director.moves.resolveIncident('2_increasing_unease', false);
+    room.director.moves.confirmIncidentsComplete();
+    expect(room.state().ctx.phase).toBe('day_end');
   } finally { room.close(); }
 });

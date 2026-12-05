@@ -1,5 +1,5 @@
 import type { TragedyGameState } from './game';
-import { getTragedySetById } from '@tragedy/domain';
+import { CHARACTERS, getTragedySetById } from '@tragedy/domain';
 import { getCharacterLabel, getLocalizedTerm } from './data/translationService';
 import { checkLoopEndLossConditions } from './lossConditions';
 import { manualIncidentPrompt, manualPrompt } from './engine/manualFallback';
@@ -262,6 +262,15 @@ export function beginGoodwillWindowPhase(G: TragedyGameState): void {
 
 function canSettleFirstStepsIncidentFromPublicState(G: TragedyGameState, incidentId: string): boolean {
   if (incidentId === 'suicide' || incidentId === 'hospital_incident') return true;
+  if (incidentId === 'increasing_unease') {
+    // In First Steps the printed Paranoia limit is the trigger threshold.
+    // An automatic miss is safe only when every possible culprit is below it.
+    return Object.entries(G.v1.characters).every(([id, character]) => {
+      if (!character.alive) return true;
+      const limit = CHARACTERS[id]?.uneaseLimit;
+      return limit !== undefined && getToken(character, 'paranoia') < limit;
+    });
+  }
   if (incidentId !== 'murder') return false;
 
   // First Steps Murder can only target someone else alive in the culprit's area.
