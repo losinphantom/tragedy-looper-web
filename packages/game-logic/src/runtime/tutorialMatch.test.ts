@@ -136,6 +136,9 @@ it.each([
             break;
           }
           mm.advancePhase();
+          if (scenario === 'survive' && G.day === 4) {
+            expect(state().ctx.phase).toBe(automatic ? 'match_end' : 'loop_end_check');
+          }
           break;
         }
         case 'mastermind_abilities': {
@@ -227,6 +230,25 @@ it.each([
       expect(incidentDays).toEqual(automatic ? [] : [1, 3]);
       expect(state().G.day).toBe(4);
       expect(protagonist.getState()!.G.v1.winner).toBe('protagonist');
+      if (automatic) {
+        const visibleResult = (client: typeof protagonist) => {
+          const { G, ctx } = client.getState()!;
+          return {
+            phase: ctx.phase, winner: G.v1.winner, day: G.day, log: G.publicLog,
+            finalAnnouncements: G.v1.eventLogs.filter(event =>
+              (event.payload as { resultType?: string }).resultType === 'game_victory'),
+          };
+        };
+        const result = visibleResult(protagonist);
+        expect(result.finalAnnouncements).toHaveLength(1);
+        expect(result.log.filter(line => line === '═══ 🏆 主角团获胜！═══')).toHaveLength(1);
+        expect(visibleResult(mastermind)).toEqual(result);
+
+        protagonist.stop();
+        protagonist = Client({ game: TragedyLooper, multiplayer, matchID: `${scenario}-${automatic}`, playerID: '1', numPlayers: 2 });
+        protagonist.start();
+        expect(visibleResult(protagonist)).toEqual(result);
+      }
     } else {
       expect(nightLosses).toBe(3);
       expect(protagonist.getState()!.G.v1.winner).toBe('mastermind');
