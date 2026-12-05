@@ -95,7 +95,7 @@ it.each([
   try {
     const state = expectAutomaticOutcome(room, paranoiaThresholdMet);
     const deaths = paranoiaThresholdMet && hospitalIntrigue > 0;
-    expect(state.ctx.phase).toBe(deaths && hospitalIntrigue === 2 ? 'loop_end_check' : 'day_end');
+    expect(state.ctx.phase).toBe(deaths && hospitalIntrigue === 2 ? 'time_spiral' : 'day_end');
     expect(state.G.v1.characters.patient.alive).toBe(!deaths);
     expect(state.G.v1.characters.boy_student.alive).toBe(!deaths);
     expect(state.G.v1.characters.girl_student.alive).toBe(true);

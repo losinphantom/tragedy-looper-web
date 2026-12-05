@@ -358,11 +358,7 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
   loop_end_check: {
     turn: allPlayersActive,
     onBegin: ({ G, events }) => {
-      beginLoopEndCheckPhase(G);
-      if (G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps'
-        && G.v1.winner === 'protagonist') {
-        events.endPhase();
-      }
+      if (beginLoopEndCheckPhase(G)) events.endPhase();
     },
     next: ({ G }) => {
       const supportsFinalGuess = !!getTragedySetById(G.scriptOpen?.tragedySetId || '')?.supportsFinalGuess;

@@ -336,11 +336,14 @@ export function beginIncidentsPhase(G: TragedyGameState): boolean {
   return true;
 }
 
-export function beginLoopEndCheckPhase(G: TragedyGameState): void {
+/** Returns true when the result needs no Mastermind ruling or further input. */
+export function beginLoopEndCheckPhase(G: TragedyGameState): boolean {
+  const automaticFirstSteps = G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps';
   const flowId = startTimelineFlow(G);
   recordLoopEndExGauge(G);
   const supportsFinalGuess = !!getTragedySetById(G.scriptOpen?.tragedySetId || '')?.supportsFinalGuess;
   const currentLoopNumber = G.loopIndex + 1;
+  const automaticFinalLoss = automaticFirstSteps && G.maxLoops > 0 && currentLoopNumber >= G.maxLoops;
   const failureReasons: LoopResultReason[] = [];
 
   const lossResult = checkLoopEndLossConditions(G);
@@ -360,22 +363,25 @@ export function beginLoopEndCheckPhase(G: TragedyGameState): void {
     appendPhaseBoundaryFact(G, flowId, `─── 第 ${currentLoopNumber} 轮回失败 ───`, {
       publicLog: [`─── 第 ${currentLoopNumber} 轮回失败 ───`],
     }, 'loop-end-loss');
-    pushResultAnnouncement(G, {
-      resultType: 'loop_failure',
-      title: `第 ${currentLoopNumber} 轮回失败`,
-      summary: '本轮未能阻止惨剧。',
-      detail: '剧作家将先确认失败原因、附加效果与后续流向。',
-    }, {
-      flowId,
-      source: {
-        system: 'phase',
-        id: 'beginLoopEndCheckPhase',
-      },
-      gameTime: {
-        phase: 'loop_end_check',
-        phaseStep: 'loop-failure-announcement',
-      },
-    });
+    // On the final automatic loss, match_end posts the single decisive result.
+    if (!automaticFinalLoss) {
+      pushResultAnnouncement(G, {
+        resultType: 'loop_failure',
+        title: `第 ${currentLoopNumber} 轮回失败`,
+        summary: '本轮未能阻止惨剧。',
+        ...(automaticFirstSteps ? {} : { detail: '剧作家将先确认失败原因、附加效果与后续流向。' }),
+      }, {
+        flowId,
+        source: {
+          system: 'phase',
+          id: 'beginLoopEndCheckPhase',
+        },
+        gameTime: {
+          phase: 'loop_end_check',
+          phaseStep: 'loop-failure-announcement',
+        },
+      });
+    }
     if (lossResult.reason) {
       failureReasons.unshift({
         id: `system:${lossResult.reason}`,
@@ -388,7 +394,7 @@ export function beginLoopEndCheckPhase(G: TragedyGameState): void {
     appendPhaseBoundaryFact(G, flowId, '🏆 主角团成功阻止了惨剧！', {
       publicLog: ['🏆 主角团成功阻止了惨剧！'],
     }, 'loop-end-victory');
-    return;
+    return automaticFirstSteps;
   }
 
   G.loopIndex += 1;
@@ -399,6 +405,23 @@ export function beginLoopEndCheckPhase(G: TragedyGameState): void {
     G.v1.loopState.lastLoopGoodwillChars = goodwillChars;
     G.v1.loopState.lastLoopDeadCharacters = deadChars;
     G.v1.loopState.butterflyEffectTriggered = false;
+  }
+
+  if (automaticFirstSteps) {
+    // First Steps has neither Final Guess nor loop-result choices. The shared
+    // boundary above has already applied loss effects (including Friend reveals).
+    if (automaticFinalLoss) G.v1.winner = 'mastermind';
+    clearPendingInteractions(G);
+    createTimelineCheckpoint(G, {
+      kind: 'loop_boundary',
+      visibility: createMastermindTimelineVisibility(),
+      payload: {
+        summary: 'loop loss resolved automatically',
+        metadata: { currentLoopNumber, failureReasons: failureReasons.map(reason => reason.id) },
+      },
+      gameTime: { phase: 'loop_end_check', phaseStep: 'automatic-loop-result' },
+    });
+    return true;
   }
 
   const effectOptions = collectModuleLoopResultEffects(G, {
@@ -437,4 +460,5 @@ export function beginLoopEndCheckPhase(G: TragedyGameState): void {
       phaseStep: 'pending-loop-result-resolution',
     },
   });
+  return false;
 }

@@ -62,7 +62,7 @@ it.each([2, 3])('automatically settles Day 3 with %i Paranoia without a director
   try {
     const triggered = paranoia === 3;
     const state = player.getState()!;
-    expect(state.ctx.phase).toBe(triggered ? 'loop_end_check' : 'day_end');
+    expect(state.ctx.phase).toBe(triggered ? 'time_spiral' : 'day_end');
     expect(state.G.v1.characters.girl_student.alive).toBe(!triggered);
     expect(state.G.v1.pendingInteractions.some(item => item.kind === 'incident_resolution')).toBe(false);
     const result = state.G.v1.timeline.facts.filter(fact =>

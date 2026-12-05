@@ -185,7 +185,7 @@ it('automatically ends the loop when the single victim is the Key Person', () =>
   expect(during.G.v1.characters.police_officer.alive).toBe(false);
   expect(during.G.publicLog.filter((line: string) => line === '⛔ 你们失败了，轮回立即结束')).toHaveLength(1);
   expect(during.G.loopIndex).toBe(1);
-  expect(during.ctx.phase).toBe('loop_end_check');
+  expect(during.ctx.phase).toBe('time_spiral');
   expect(choices).toEqual([]);
 });
 

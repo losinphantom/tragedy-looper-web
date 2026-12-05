@@ -125,7 +125,8 @@ it.each([
             }
             expect(G.day).toBe(attack === 'key_person' ? 1 : 3);
             mm.confirmAbility(nightChoice.id);
-            expect(state().ctx.phase).toBe('loop_end_check');
+            const lossPhase = G.loopIndex + 1 === G.maxLoops ? 'match_end' : 'time_spiral';
+            expect(state().ctx.phase).toBe(automatic ? lossPhase : 'loop_end_check');
             const playerState = protagonist.getState()!;
             expect(JSON.stringify(playerState.log)).not.toContain(nightChoice.id);
             const publicFacts = playerState.G.v1.timeline.facts;
