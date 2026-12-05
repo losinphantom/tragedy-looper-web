@@ -3104,10 +3104,16 @@ const resolveIncident: Move<TragedyGameState> = (
     return;
   }
 
-  // 队列为空后停留在当前阶段，等待显式 NEXT
   if (!hasPendingIncidentResolutionInteractions(G)) {
     clearPendingInteractions(G);
-    return;
+    // A single First Steps Murder still needs a ruling (and possibly a victim).
+    // After that ruling, both occurrence and non-occurrence go straight to night.
+    // Manual mode and days with multiple incidents keep the confirmation step.
+    if (G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps'
+      && incident.incidentId === 'murder'
+      && G.v1.scheduledIncidents.filter(item => item.day === G.day).length === 1) {
+      events.endPhase();
+    }
   }
 };
 

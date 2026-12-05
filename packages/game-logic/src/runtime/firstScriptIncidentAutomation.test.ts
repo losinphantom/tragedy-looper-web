@@ -7,7 +7,13 @@ import { createEmptyTokenBag } from '../utils/tokenHelpers';
 
 // Incident-phase snapshots from the original Z-Man First Script walkthrough,
 // not the repository's custom tutorial and not a full scenario import.
-function openMatch(day: number, culpritParanoia: number, autoResolve = true, alternateCulprit = false) {
+function openMatch(
+  day: number,
+  culpritParanoia: number,
+  autoResolve = true,
+  alternateCulprit = false,
+  anotherIncident = false,
+) {
   const game = {
     ...TragedyLooper,
     phases: Object.fromEntries(Object.entries(TragedyLooper.phases!).map(([id, phase]) => [
@@ -25,7 +31,7 @@ function openMatch(day: number, culpritParanoia: number, autoResolve = true, alt
       G.v1.settings.autoResolve = autoResolve;
       G.v1.characters = {
         girl_student: { locationId: day === 2 ? 'city' : 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: culpritParanoia } },
-        office_worker: { locationId: 'city', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: 2 } },
+        office_worker: { locationId: 'city', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: day === 2 ? culpritParanoia : 2 } },
         police_officer: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
         boy_student: { locationId: 'school', alive: true, tokens: createEmptyTokenBag() },
       };
@@ -33,6 +39,10 @@ function openMatch(day: number, culpritParanoia: number, autoResolve = true, alt
       G.v1.locations.city = { tokens: createEmptyTokenBag() };
       G.v1.scheduledIncidents = [{ day: 2, incidentId: 'murder' }, { day: 3, incidentId: 'suicide' }];
       G.v1.incidentCulprits = { '2_murder': 'office_worker', '3_suicide': alternateCulprit ? 'boy_student' : 'girl_student' };
+      if (anotherIncident) {
+        G.v1.scheduledIncidents.push({ day: 2, incidentId: 'suicide' });
+        G.v1.incidentCulprits['2_suicide'] = 'girl_student';
+      }
       G.v1.hiddenRoles = { girl_student: 'key_person' };
       G.v1.activeRuleDefinitions = buildActiveRules(tragedySetId, [], G.v1.hiddenRoles, G.v1.scheduledIncidents);
       return G;
@@ -97,22 +107,72 @@ it('returns the same protagonist view for the same board and non-occurrence with
   }
 });
 
-it('keeps manual mode and Day 2 Murder choices intact', () => {
-  const manual = openMatch(3, 3, false);
-  const murder = openMatch(2, 0);
+it.each([1, 2])('needs a Murder ruling at %i Paranoia, but no second confirmation', paranoia => {
+  const { director, player, reconnect, close } = openMatch(2, paranoia);
   try {
-    expect(manual.player.getState()!.ctx.phase).toBe('incidents');
-    expect(manual.player.getState()!.G.v1.characters.girl_student.alive).toBe(true);
-    manual.director.moves.resolveIncident('3_suicide', true);
-    expect(manual.player.getState()!.ctx.phase).toBe('loop_end_check');
-    expect(murder.player.getState()!.ctx.phase).toBe('incidents');
-    const pending = murder.director.getState()!.G.v1.pendingIncidents[0];
+    const triggered = paranoia === 2;
+    const id = '2_murder';
+    expect(player.getState()!.ctx.phase).toBe('incidents');
+    expect(player.getState()!.G.v1.incidentCulprits).toEqual({});
+    const pending = director.getState()!.G.v1.pendingIncidents[0];
     expect(pending.targetSlots[0].eligibleCharacterIds).toEqual(expect.arrayContaining(['girl_student', 'police_officer']));
+    const before = director.getState()!._stateID;
+    director.moves.resolveIncident(id, !triggered);
+    if (triggered) director.moves.resolveIncident(id, true, { target: 'boy_student' });
+    expect(director.getState()!._stateID).toBe(before);
+
+    director.moves.resolveIncident(id, triggered, triggered ? { target: 'police_officer' } : undefined);
+    const state = player.getState()!;
+    expect(state.ctx.phase).toBe('day_end');
+    expect(state.G.v1.characters.police_officer.alive).toBe(!triggered);
+    expect(state.G.v1.characters.girl_student.alive).toBe(true);
+    expect(state.G.v1.incidentCulprits).toEqual({});
+    expect(state.G.v1.timeline.facts.filter(fact => fact.type === 'incident_resolved'))
+      .toMatchObject([{ actor: { role: 'mastermind', seatId: '0' }, payload: { outcome: triggered ? 'incident_triggered' : 'incident_not_triggered' } }]);
+    expect(state.log.some(entry => entry.action.payload.type === 'confirmIncidentsComplete')).toBe(false);
+    player.stop();
+    reconnect.start();
+    const resumed = reconnect.getState()!;
+    expect(resumed.ctx.phase).toBe('day_end');
+    expect(resumed.G).toEqual(state.G);
+    expect(resumed.log).toEqual(state.log);
+  } finally {
+    close();
+  }
+});
+
+it('keeps the explicit checkpoint in manual mode', () => {
+  const suicide = openMatch(3, 3, false);
+  const murder = openMatch(2, 2, false);
+  try {
+    expect(suicide.player.getState()!.ctx.phase).toBe('incidents');
+    expect(suicide.player.getState()!.G.v1.characters.girl_student.alive).toBe(true);
+    suicide.director.moves.resolveIncident('3_suicide', true);
+    expect(suicide.player.getState()!.ctx.phase).toBe('loop_end_check');
+
+    expect(murder.player.getState()!.ctx.phase).toBe('incidents');
     murder.director.moves.resolveIncident('2_murder', true, { target: 'police_officer' });
     expect(murder.player.getState()!.G.v1.characters.police_officer.alive).toBe(false);
-    expect(murder.player.getState()!.G.v1.characters.girl_student.alive).toBe(true);
+    expect(murder.player.getState()!.ctx.phase).toBe('incidents');
+    murder.director.moves.confirmIncidentsComplete();
+    expect(murder.player.getState()!.ctx.phase).toBe('day_end');
   } finally {
-    manual.close();
+    suicide.close();
     murder.close();
+  }
+});
+
+it('does not bypass the rest of a multi-incident day', () => {
+  const { director, player, close } = openMatch(2, 2, true, false, true);
+  try {
+    director.moves.resolveIncident('2_murder', true, { target: 'police_officer' });
+    expect(player.getState()!.ctx.phase).toBe('incidents');
+    expect(director.getState()!.G.v1.pendingIncidents.map(({ id }) => id)).toEqual(['2_suicide']);
+    director.moves.resolveIncident('2_suicide', false);
+    expect(player.getState()!.ctx.phase).toBe('incidents');
+    director.moves.confirmIncidentsComplete();
+    expect(player.getState()!.ctx.phase).toBe('day_end');
+  } finally {
+    close();
   }
 });

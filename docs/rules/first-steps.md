@@ -5,7 +5,7 @@
 ## 剧本与资料
 
 - 大厅已有剧本百科，仓库也有独立阅读／编辑器。两者读取的数据不同，见[剧本恢复清单](script-corpus.md)。
-- 项目教程 [The First Script](../../packages/domain/src/data/scripts/firstSteps/firstScript.ts) 的注册 ID 是 `first_steps_sample`。它与 [BakaFire 的官方同名剧本（有剧透）][first] 不是同一份。项目的 [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts) 验证前者，不代表官方第一剧本已整局验收。
+- 项目教程 [The First Script](../../packages/domain/src/data/scripts/firstSteps/firstScript.ts) 的注册 ID 是 `first_steps_sample`。它与 [BakaFire 的官方同名剧本（有剧透）][first] 不是同一份。项目的 [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts) 验证前者；官方版的本地整局验收另见下文。
 - [Prevailing Secrecy（有剧透）][second] 是 Z-Man 基础版第二个 First Steps 剧本；作为下一份规则对照样本，不是已有的手写内置剧本。项目另一份手写剧本《传统合奏谋杀》对应 BakaFire 手册的平衡修订前稿，见[版本核对（有剧透）](traditional-ensemble-murder.md)。
 - [剧本注册表](../../packages/domain/src/modules/scripts.module.ts) 引用两份中文、一份英文批量数据，注释记载批量 305 份、手写 2 份。当前分支未提交 `docs/game-knowledge/scripts/` 下这三份集合和枚举映射；不能把注释的 307 份当作公开分支的可用剧本数。优先从原始工作副本或备份恢复；正式恢复前不要提交空集合冒充原数据。
 - [社区剧本目录（有剧透）][catalog] 可供查找；其 [JSON 格式][schema] 与本项目的 [导入转换器](../../packages/domain/src/modules/scriptConverter.ts) 不是一套。若需要转换，先确认来源和再发布许可，再用少量剧本验证模组、特殊规则、角色与犯人映射，不直接覆盖原数据文件。
@@ -14,7 +14,7 @@
 
 | 规则点 | 已确认的预期行为 | 自动化证据与还没验证的范围 |
 | --- | --- | --- |
-| 事件触发与执行 | 谋杀条件满足但没有合法目标时，仍记录事件发生；不凭空生成目标。Increasing Unease 的两部分应由不同人物承受；没有合法第二人时可只执行第一部分。 | [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖无目标谋杀；[事件目标验证](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖 Increasing Unease。不等于官方第一剧本已验收。 |
+| 事件触发与执行 | 谋杀条件满足但没有合法目标时，仍记录事件发生；不凭空生成目标。Increasing Unease 的两部分应由不同人物承受；没有合法第二人时可只执行第一部分。 | [教程联机回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖无目标谋杀；[事件目标验证](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖 Increasing Unease。此处覆盖的是规则片段。 |
 | 两人、三人主角牌组 | 每副物理牌组独立计算出牌与限用；两人局由一位主角操作三副，三人局第三副由当日队长操作。见[规则书双人／三人变体][players]。 | [两人教程对局](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)与[三人平行／顺序出牌](../../packages/game-logic/src/runtime/threePlayerMatch.test.ts)。不是浏览器操作验收。 |
 | 流言四起 | 剧作家能力阶段可选任一地点放置 1 枚密谋；每轮一次，跳过不消耗。主角看到地点标记变化，不收到阴谋名。见[官方规则第 31 页][rumor]。 | [教程双客户端回归](../../packages/game-logic/src/runtime/tutorialMatch.test.ts)覆盖跳过后隔天使用、无效目标、轮内限用、换轮恢复和信息可见性。 |
 | 巫女与巫师（奇异神话） | 巫女的 3 友好只在神社可用；零密谋仍可合法发动。巫师在合法结算后公开身份，之后由队长决定是否增加 1 Ex。见[官方《Cosmic Evil》第 16 页][spellcaster]。 | [三客户端联机回归](../../packages/game-logic/src/runtime/spellcasterGoodwill.test.ts)比较医院与神社、巫师与普通身份、公开前视图、重连及队长增加／不增加。 |
@@ -29,7 +29,7 @@
 | 夜间能力顺序 | 先结算强制能力，再按结算后的状态提供可选能力。杀人狂只计算同区其他活人；被杀角色不能继续发动普通夜间能力。见[官方时序][priority]与[杀人狂条款][friend]。 | [双客户端回归](../../packages/game-logic/src/runtime/nightOrder.test.ts)覆盖尸体不占邻居名额、两名活邻居、护卫、关键人物死亡与可选能力的重新计算。First Steps 自动模式入夜即结算此项强制能力，未留下公开效果时的视图与无此身份一致，重连也一致。手动模式及其他模块不变。 |
 | 隐藏夜间能力 | 可选能力不发动时，主角不能从额外的公开操作、视图、日志得知有隐藏能力可选。要另看真正发动后应公开的效果；不能隐藏公共结果。 | [联机视图、日志及重连回归](../../packages/game-logic/src/runtime/nightPrivacy.test.ts)。不保证玩家无法从真人思考时长推断。 |
 | 邪教徒 | 剧作家可选是否发动；按移动结算后所在区域影响该地点和同区符合条件的角色。见[规则书身份说明][cultist]。 | [双客户端范围及隐藏信息回归](../../packages/game-logic/src/runtime/cultistCardResolve.test.ts)。 |
-| 官方第一剧本 | 需要分别核对夜间身份自动/可选能力、事件结果、即时败北与轮回结束判定。以 [官方场景及胜利路径（有剧透）][first] 为预期来源。 | 待按单条候选路径补一正一反，并比对剧作家、主角的公开和私有日志；不能用项目同名教程代替。 |
+| 官方第一剧本 | 需要分别核对夜间身份自动/可选能力、事件结果、即时败北与轮回结束判定。以 [官方场景及胜利路径（有剧透）][first] 为预期来源。 | 三轮四天版已用临时本地条目走通主角获胜、首轮败北后反胜、三轮用尽败北；见下文。 |
 | 轮回开始／结束 | 手动模式也先结算强制规则，再判胜负。守护此地的学校密谋达到 2 枚时判本轮失败；死亡的亲友要公开身份，下轮复活后获得 1 友好。见[官方规则第 31 页][rumor]和[第 33 页][friend]。 | [双客户端测试](../../packages/game-logic/src/runtime/loopBoundary.test.ts)：学校 1／2 枚、亲友存活／死亡，覆盖私下确认原因以及下轮友好。 |
 | 官方第二剧本 | 分别核对学校地点上的阴谋、医院事件和远程谋杀；特别是地点标记与人物标记不可混算，目标与败北时点要分别验证。参见[官方场景（有剧透）][second]。 | [已有定向测试](../../packages/game-logic/src/runtime/runtimeLegality.test.ts)覆盖医院零阴谋、关键人物死亡的公开日志及远程谋杀的目标合法性；待用官方剧本条件串联并检查双方视图。 |
 
@@ -62,7 +62,17 @@
 
 - 自动模式下，First Steps 当天只安排自杀事件时，进入事件阶段便由引擎判定。官方首剧本第 3 天的少女有 3 枚不安时会死亡并结束当前轮回；只有 2 枚时则不发生事件。两种结果都无需剧作家确认。
 - 公开流程根据公开日程决定是否自动处理，不因隐藏犯人而加一道等待。未发生的具体原因只给剧作家；公开结果与重连一致。
-- 第 2 天谋杀仍由剧作家选受害者。手动模式、同日多个事件、其他模块未改。测试使用官方首剧本的事件阶段局面，不是整本导入或整局通关。
+- 第 2 天谋杀仍由剧作家裁定，触发时仍要指定合法受害者。First Steps 自动模式当天只有这一件谋杀时，无论发生与否，完成裁定直接进入夜间，不再加一次「确认事件完成」。手动模式、同日多个事件和其他模块不变。[双客户端回归](../../packages/game-logic/src/runtime/firstScriptIncidentAutomation.test.ts)使用独立事件阶段局面，验证两种裁定、错误选择、重连与保留手动步骤。
+
+### 官方第一剧本：本地整局验收
+
+用 [Z-Man 基础版剧作家手册第 17–20 页（有剧透）][first] 核对三轮、每轮四天的入门版。不与项目同名教程、Z-Man 的两轮难度或 WizKids 版本混用。将这一个剧本临时接入本地注册表，从选剧本、准备和开始游戏正常进入，不从预设事件局面起跑：
+
+- 首日不干预时，引擎结算夜间强制效果并结束当前轮回。主角看到盘面和结果，不收到隐藏身份或触发原因，重连后可见状态和日志一致。
+- 首日用一张移动牌改变结果，可以继续到第四天获胜；也可以首轮败北，在时间裂隙后重新开始并获胜。连续三轮失败则直接判剧作家胜。
+- 获胜路线实际执行第二天的事件裁定和目标选择，随后直入夜间；第三天未达门槛的事件由系统处理。其余剧作家和队长的可选动作未穷举。
+
+剧本条目与临时档案只用于本地验收，没有提交、打包公开发放或部署。完整批量剧本尚未恢复，也未做 Android 实机验证。
 
 ### 项目教程：开启自动结算跑完整局
 
