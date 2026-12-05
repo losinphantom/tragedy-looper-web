@@ -8,6 +8,7 @@ import {
   buildConspiracyTheoristTargetSlots,
   buildMikoGoodwillTargetSlots,
 } from '../../moduleInteractionBuilders';
+import { buildMidnightZoneMagicianTargetSlots, MZ_MAGICIAN_TELEPORT_RULE_ID } from '../../midnightZoneMagician';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { midnightZoneIncidentProcessors } from './incidents';
 import { midnightZonePlotProcessors } from './plots';
@@ -18,9 +19,11 @@ const tragedySetId = 'midnight_zone';
 
 const interactionDescriptors: ModuleInteractionDescriptors = {
   abilityTargetSlots: {
+    [MZ_MAGICIAN_TELEPORT_RULE_ID]: buildMidnightZoneMagicianTargetSlots,
     brain_intrigue_ability: buildBrainIntrigueAbilityTargetSlots,
     conspiracy_theorist_unease_ability: buildConspiracyTheoristTargetSlots,
   },
+  liveMastermindAbilityRuleIds: [MZ_MAGICIAN_TELEPORT_RULE_ID],
   incidentRequiredSlotIds: {
     conspiracy_activity: ({ selectedTargets, targetSlots }) => getConspiracyActivitySlotIds(selectedTargets)
       .filter(id => id !== 'target' || targetSlots.some(slot =>

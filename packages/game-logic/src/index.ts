@@ -207,3 +207,5 @@ export { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rule
 export { getInformerAnswerChoices } from './rules/informerGoodwill';
 
 export { getGoodwillNinjaClaimChoices } from './revealTracker';
+
+export { MZ_MAGICIAN_TELEPORT_RULE_ID } from './rules/midnightZoneMagician';

@@ -1,3 +1,4 @@
+import { MZ_MAGICIAN_TELEPORT_RULE_ID } from './rules/midnightZoneMagician';
 import { emitAbilityResolveEffects, snapshotGameState } from './abilityEffects';
 import { isScheduledCharacterOffBoard } from './runtime/castArrival';
 import type { TragedyGameState } from './game';
@@ -76,9 +77,11 @@ function buildPendingAbilitiesForTiming(
   timing: 'mastermind_ability' | 'day_end',
   phase: 'mastermind_abilities' | 'day_end',
   autoSerialKiller = false,
+  onlyRuleId?: string,
 ): typeof G.v1.pendingAbilities {
   const matched = (G.v1.activeRuleDefinitions || [])
     .filter((rule) => {
+      if (onlyRuleId && rule.ruleId !== onlyRuleId) return false;
       if (rule.timing !== timing || isScheduledCharacterOffBoard(G, rule.characterId)) return false;
       if (timing !== 'day_end') return true;
       if (autoSerialKiller && rule.ruleId === 'serial_killer_day_end_kill') return false;
@@ -127,6 +130,14 @@ function buildMastermindPendingAbilities(
   })));
 
   return pending;
+}
+
+export function refreshMidnightZoneMagicianChoices(G: TragedyGameState): void {
+  if (G.scriptOpen?.tragedySetId !== 'midnight_zone') return;
+  const remaining = G.v1.pendingAbilities.filter(ability => ability.ruleId !== MZ_MAGICIAN_TELEPORT_RULE_ID);
+  G.v1.pendingAbilities = [...remaining,
+    ...buildPendingAbilitiesForTiming(G, 'mastermind_ability', 'mastermind_abilities', false, MZ_MAGICIAN_TELEPORT_RULE_ID),
+  ];
 }
 
 export function buildDayEndOptionalAbilities(G: TragedyGameState): typeof G.v1.pendingAbilities {

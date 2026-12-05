@@ -1,3 +1,4 @@
+import { MZ_MAGICIAN_TELEPORT_RULE_ID } from '../rules/midnightZoneMagician';
 import { buildIncidentOccurrenceViews } from './incidentSchedule';
 import type {
   PendingIncident,
@@ -283,10 +284,11 @@ function recordInteractionFacts(
   nextActiveInteractionId: string | null,
   sourceId: string,
 ): void {
-  // Availability of a private night choice is transient. Recording queue
+  // Availability of a private optional choice is transient. Recording queue
   // bookkeeping would leave sequence gaps in the opponent's public history.
   const isJournaled = (interaction: RuntimeInteraction) =>
-    !(interaction.kind === 'mastermind_ability' && interaction.phase === 'day_end' && !interaction.mandatory);
+    !(interaction.kind === 'mastermind_ability' && !interaction.mandatory
+      && (interaction.phase === 'day_end' || interaction.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID));
   previousInteractions = previousInteractions.filter(isJournaled);
   nextInteractions = nextInteractions.filter(isJournaled);
   const previousMap = new Map(previousInteractions.map(interaction => [interaction.id, interaction]));

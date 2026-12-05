@@ -16,6 +16,7 @@ import { CHARACTERS } from '@tragedy/domain';
 import { recordRevealedRole, wasRoleRevealedBefore } from '../revealTracker';
 import { factorHadCityKeyPersonDeathSnapshot } from './deathSnapshots';
 import { applyCharacterTokenDelta } from './ahrState';
+import { getMidnightZoneMagicianMoves, MZ_MAGICIAN_TELEPORT_RULE_ID, MZ_MAGICIAN_TELEPORT_USAGE_KEY } from './midnightZoneMagician';
 import { getEffectiveRoleId } from './ahrEffectiveRoles';
 import { applyCultistForbidIntrigueImmunity } from './cultistCardResolve';
 import { createPublicTimelineVisibility } from '../timeline/factVisibility';
@@ -1540,44 +1541,22 @@ const mzRoleProcessors: RuleProcessor[] = [
   // FAQ: 强迫症死亡后能力失效；强迫症+预言家同区域时预言家优先阻止
   { ruleId: 'mz_compulsive_incident_guarantee', check() { return ok(false, '强迫症必发逻辑已在 autoResolve.ts:L100-108 实现'); }, execute() {} },
 
-  // 魔术师瞬移：复用 AHR 魔术师传送实现（所有魔术师合计每轮限 1 次）
+  // 魔术师瞬移：剧作家指定角色与目的地，所有魔术师合计每轮限一次。
   {
-    ruleId: 'mz_magician_teleport',
+    ruleId: MZ_MAGICIAN_TELEPORT_RULE_ID,
     check(ctx) {
-      const charId = ctx.characterId;
-      if (!charId) return ok(false);
-      const magician = ctx.G.v1.characters[charId];
-      if (!magician || !magician.alive) return ok(false);
-      if (hasLoopAbilityUsed(ctx, AHR_MAGICIAN_TELEPORT_USAGE_KEY)) {
-        return ok(false, '魔术师瞬移本轮已使用');
-      }
-      const targets = allAliveAtLocation(ctx, magician.locationId)
-        .filter(targetId => getCharVal(ctx.G.v1.characters[targetId], 'paranoia') >= 1);
-      if (targets.length === 0) return ok(false, '同区域无带不安角色');
-      return ok(true, '魔术师可将同区域带有不安的角色移动到相邻版图', true);
+      if (Object.keys(getMidnightZoneMagicianMoves(ctx.G, ctx.characterId)).length === 0) return ok(false);
+      return ok(true, '魔术师移位', true);
     },
     execute(ctx) {
-      const charId = ctx.characterId!;
-      const magician = ctx.G.v1.characters[charId];
-      if (!magician) return;
-      const targets = allAliveAtLocation(ctx, magician.locationId)
-        .filter(targetId => getCharVal(ctx.G.v1.characters[targetId], 'paranoia') >= 1);
-      const targetId = ctx.selectedTargets?.target && targets.includes(ctx.selectedTargets.target)
-        ? ctx.selectedTargets.target
-        : targets[0];
-      if (!targetId) return;
-      const target = ctx.G.v1.characters[targetId];
-      const neighbors = new Set<string>(getAdjacentLocations(target.locationId));
-      const forbidden = new Set(CHARACTERS[targetId as keyof typeof CHARACTERS]?.forbiddenLocations || []);
+      const targetId = ctx.selectedTargets?.target;
       const destination = ctx.selectedTargets?.location;
-      const chosen = destination && neighbors.has(destination) && !forbidden.has(destination)
-        ? destination
-        : Array.from(neighbors).find(locationId => !forbidden.has(locationId));
-      if (!chosen) return;
-      target.locationId = chosen;
-      markLoopAbilityUsed(ctx, AHR_MAGICIAN_TELEPORT_USAGE_KEY);
-      ctx.G.publicLog.push(`📍 ${cn(targetId)} 移动到 ${chosen}`);
-      ctx.G.fullLog.push(`[身份能力] 魔术师 ${cn(charId)} 将 ${cn(targetId)} 移动到 ${chosen}`);
+      const moves = getMidnightZoneMagicianMoves(ctx.G, ctx.characterId);
+      if (!targetId || !destination || !moves[targetId]?.includes(destination)) return;
+      ctx.G.v1.characters[targetId].locationId = destination;
+      markLoopAbilityUsed(ctx, MZ_MAGICIAN_TELEPORT_USAGE_KEY);
+      ctx.G.publicLog.push(`📍 ${cn(targetId)} 移动到 ${destination}`);
+      ctx.G.fullLog.push(`[身份能力] 魔术师 ${cn(ctx.characterId!)} 将 ${cn(targetId)} 移动到 ${destination}`);
     },
   },
 

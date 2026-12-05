@@ -91,6 +91,7 @@ export interface TargetSlot {
   kind: 'character' | 'location' | 'character_or_location' | 'token_type' | 'choice';
   eligibleCharacterIds?: string[];
   eligibleLocationIds?: string[];
+  eligibleLocationIdsByTarget?: Record<string, string[]>;
   eligibleTokenTypes?: Array<'paranoia' | 'intrigue' | 'goodwill'>;
   eligibleChoices?: Array<{ id: string; label: string }>;
 }

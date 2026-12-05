@@ -1,9 +1,10 @@
+import { MZ_MAGICIAN_TELEPORT_RULE_ID } from './rules/midnightZoneMagician';
 import { getGoodwillNinjaClaimChoices, getNinjaClaimChoices } from './revealTracker';
 import { getInformerAnswerChoices, getInformerSubplotCatalog } from './rules/informerGoodwill';
 import { buildClassRepGoodwillTargetSlots, buildTransferStudentGoodwillTargetSlots, canUseShrineMaidenThreeGoodwill } from './rules/moduleInteractionBuilders';
 import { getCultistCardResolveChoices, hasCardResolveChoiceWindow } from './rules/cultistCardResolve';
 import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
-import { buildDayEndOptionalAbilities } from './phaseAbilityHandlers';
+import { buildDayEndOptionalAbilities, refreshMidnightZoneMagicianChoices } from './phaseAbilityHandlers';
 import { emitAbilityResolveEffects, snapshotGameState } from './abilityEffects';
 /**
  * Game Moves — controlled player actions.
@@ -325,7 +326,9 @@ function hasPendingPhaseCheckpointWork(
     && G.v1.goodwillInteraction.phase !== 'idle'
     && G.v1.goodwillInteraction.phase !== 'done';
   const hasPendingMastermindAbilities = G.v1.pendingAbilities.some(ability =>
-    phase !== 'day_end' || ability.mandatory || !canResolvePendingAbilityAtPhase(G, ability, phase),
+    phase === 'mastermind_abilities' && ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID
+      ? ability.mandatory
+      : phase !== 'day_end' || ability.mandatory || !canResolvePendingAbilityAtPhase(G, ability, phase),
   );
   const hasPendingIncidentInteractions = hasPendingIncidentResolutionInteractions(G);
 
@@ -471,7 +474,9 @@ const advancePhase: Move<TragedyGameState> = (
 
   if (phase !== 'mastermind_plan' && phase !== 'protagonist_plan') {
     const hasPendingAbilitiesForPhase = (phase === 'mastermind_abilities' || phase === 'day_end')
-      && (G.v1.pendingAbilities?.length || 0) > 0;
+      && G.v1.pendingAbilities.some(ability =>
+        phase !== 'mastermind_abilities' || ability.ruleId !== MZ_MAGICIAN_TELEPORT_RULE_ID || ability.mandatory,
+      );
     const hasMandatoryPendingAbilities = (phase === 'mastermind_abilities' || phase === 'day_end')
       && (G.v1.pendingAbilities || []).some(ability => ability.mandatory);
     const advanceDecision = getManualPhaseAdvanceDecision({
@@ -502,6 +507,13 @@ const advancePhase: Move<TragedyGameState> = (
         || cultistChoices.some(choice => !eligible.includes(choice))) return INVALID_MOVE;
     beginResolveCardsPhase(G, cultistChoices);
     return;
+  }
+
+  // A pass and the absence of a Magician use the same phase advance.
+  if (phase === 'mastermind_abilities' && G.v1.pendingAbilities.length > 0) {
+    G.v1.pendingAbilities = [];
+    G.v1.abilityPhase = 'done';
+    clearPendingAbilityInteractions(G);
   }
 
   // Ending the night also passes every still-optional night choice.
@@ -1981,6 +1993,7 @@ const confirmAbility: Move<TragedyGameState> = (
     if (targetSlots.length === 0) return INVALID_MOVE;
   }
   if (!validateSelectedTargetSlots(targetSlots, selectedTargets)) return INVALID_MOVE;
+  if (ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID && Object.keys(selectedTargets ?? {}).length !== 2) return INVALID_MOVE;
 
   // 执行能力
   const flowId = startTimelineFlow(G);
@@ -2182,6 +2195,7 @@ const confirmAbility: Move<TragedyGameState> = (
     G.v1.pendingAbilities = [...followUps, ...timed];
   }
 
+  if (ctx.phase === 'mastermind_abilities') refreshMidnightZoneMagicianChoices(G);
   // 检查阶段转换
   finalizePendingAbilityResolution(G, ctx.phase);
 };
@@ -2201,7 +2215,7 @@ const skipAbility: Move<TragedyGameState> = (
   if (!canResolvePendingAbilityAtPhase(G, ability, ctx.phase || '')) return INVALID_MOVE;
 
   // 强制能力不能跳过
-  if (ability.mandatory) return INVALID_MOVE;
+  if (ability.mandatory || ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID) return INVALID_MOVE;
 
   // 从队列移除
   G.v1.pendingAbilities.splice(idx, 1);
@@ -2247,7 +2261,9 @@ const finishAbilities: Move<TragedyGameState> = (
   { G, ctx, playerID },
 ) => {
   if (playerID !== '0' || ctx.phase === 'day_end') return INVALID_MOVE;
-  if (G.v1.pendingAbilities.length === 0) return INVALID_MOVE;
+  if (G.v1.pendingAbilities.length === 0
+    || (ctx.phase === 'mastermind_abilities'
+      && G.v1.pendingAbilities.every(ability => ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID))) return INVALID_MOVE;
   if (
     G.v1.pendingAbilities.some(ability => !canResolvePendingAbilityAtPhase(G, ability, ctx.phase || ''))
   ) {
@@ -2330,7 +2346,12 @@ function validateSelectedTargetSlots(
   for (const slot of targetSlots) {
     const selected = selectedTargets?.[slot.slotId];
     if (!selected) return false;
-    if (slot.kind === 'location' && !slot.eligibleLocationIds?.includes(selected)) return false;
+    if (slot.kind === 'location') {
+      const locations = slot.eligibleLocationIdsByTarget
+        ? slot.eligibleLocationIdsByTarget[selectedTargets?.target ?? '']
+        : slot.eligibleLocationIds;
+      if (!locations?.includes(selected)) return false;
+    }
     if (slot.kind === 'character' && !slot.eligibleCharacterIds?.includes(selected)) return false;
     if (slot.kind === 'character_or_location') {
       const charOk = slot.eligibleCharacterIds?.includes(selected);

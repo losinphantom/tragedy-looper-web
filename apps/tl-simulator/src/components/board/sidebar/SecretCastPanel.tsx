@@ -1,3 +1,4 @@
+import { MZ_MAGICIAN_TELEPORT_RULE_ID } from '@tragedy/game-logic';
 import React, { useMemo, useState } from 'react';
 import { findRoleById } from '@tragedy/domain';
 import { getCharLabel, t } from '../boardHelpers';
@@ -257,7 +258,10 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
                         const isDisabled = !ability.mandatory && hasMandatoryPending;
                         const slots = ability.targetSlots || [];
                         const myTargets = selectedTargets[ability.id] || {};
-                        const allSlotsFilled = slots.every((slot) => !!myTargets[slot.slotId]);
+                        const isMagicianMove = ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID;
+                        const allSlotsFilled = slots.every(slot => !!myTargets[slot.slotId]
+                          && (!isMagicianMove || buildSidebarSlotOptions(slot, myTargets)
+                            .some(option => option.id === myTargets[slot.slotId])));
 
                         return (
                           <div
@@ -282,6 +286,32 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
                             <div className="mb-1.5 font-medium text-slate-300">{ability.description}</div>
 
                             {slots.map((slot) => {
+                              if (isMagicianMove) {
+                                const options = buildSidebarSlotOptions(slot, myTargets);
+                                const value = options.some(option => option.id === myTargets[slot.slotId])
+                                  ? myTargets[slot.slotId] : '';
+                                return (
+                                  <select
+                                    key={slot.slotId}
+                                    aria-label={slot.label}
+                                    value={value}
+                                    disabled={isDisabled || options.length === 0}
+                                    className="mt-2 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-sm text-white"
+                                    onChange={event => {
+                                      const selection = event.target.value;
+                                      setSelectedTargets(previous => {
+                                        const choice: Record<string, string> = slot.slotId === 'target'
+                                          ? { target: selection }
+                                          : { ...previous[ability.id], location: selection };
+                                        return { ...previous, [ability.id]: choice };
+                                      });
+                                    }}
+                                  >
+                                    <option value="" disabled>{slot.label}</option>
+                                    {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                                  </select>
+                                );
+                              }
                               const current = myTargets[slot.slotId];
                               return (
                                 <div key={`${ability.id}:${slot.slotId}`} className="mt-1">
@@ -330,7 +360,7 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
                               >
                                 ✓ 确认
                               </button>
-                              {!ability.mandatory && !passWithNext && (
+                              {!ability.mandatory && !passWithNext && !isMagicianMove && (
                                 <button
                                   disabled={isDisabled}
                                   onClick={() => abilityMoves.skipAbility(ability.id)}

@@ -18,6 +18,7 @@ type SidebarTargetSlot = {
   kind: 'character' | 'location' | 'character_or_location' | 'token_type' | 'choice' | string;
   eligibleCharacterIds?: string[];
   eligibleLocationIds?: string[];
+  eligibleLocationIdsByTarget?: Record<string, string[]>;
   eligibleTokenTypes?: string[];
   eligibleChoices?: Array<{ id: string; label: string }>;
 };
@@ -53,13 +54,18 @@ export function getSidebarTargetOptionLabel(slot: SidebarTargetSlot, value: stri
   return value;
 }
 
-export function buildSidebarSlotOptions(slot: SidebarTargetSlot): SidebarSlotOption[] {
+export function buildSidebarSlotOptions(
+  slot: SidebarTargetSlot,
+  selections: Record<string, string> = {},
+): SidebarSlotOption[] {
+  const locationIds = slot.eligibleLocationIdsByTarget
+    ? slot.eligibleLocationIdsByTarget[selections.target] ?? [] : slot.eligibleLocationIds ?? [];
   return [
     ...((slot.kind === 'character' || slot.kind === 'character_or_location')
       ? (slot.eligibleCharacterIds || []).map((id) => ({ id, label: getCharLabel(id) }))
       : []),
     ...((slot.kind === 'location' || slot.kind === 'character_or_location')
-      ? (slot.eligibleLocationIds || []).map((id) => ({ id, label: LOCATION_LABELS_MAP[id] || id }))
+      ? locationIds.map((id) => ({ id, label: LOCATION_LABELS_MAP[id] || id }))
       : []),
     ...((slot.kind === 'token_type')
       ? (slot.eligibleTokenTypes || []).map((tokenId) => ({
