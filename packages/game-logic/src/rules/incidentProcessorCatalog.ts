@@ -289,8 +289,11 @@ export const incidentProcessors: RuleProcessor[] = [
         : legalLocations.includes(c.locationId)
           ? c.locationId
           : legalLocations[0] ?? c.locationId;
-      c.locationId = target;
-      ctx.G.publicLog.push(`📍 ${cn(culpritId)} 被移动到 ${LOC_CN[target] || target}`);
+      const moved = c.locationId !== target;
+      if (moved) {
+        c.locationId = target;
+        ctx.G.publicLog.push(`📍 ${cn(culpritId)} 被移动到 ${LOC_CN[target] || target}`);
+      }
 
       // 在目标版图放 1 密谋
       const loc = ctx.G.v1.locations[target];
@@ -298,7 +301,7 @@ export const incidentProcessors: RuleProcessor[] = [
         addToken(loc, 'intrigue', 1);
         ctx.G.publicLog.push(`🔮 ${LOC_CN[target] || target} 获得 1 密谋`);
       }
-      ctx.G.fullLog.push(`[事件] 失踪：${cn(culpritId)} 移动到 ${LOC_CN[target] || target}，放置 1 密谋`);
+      ctx.G.fullLog.push(`[事件] 失踪：${cn(culpritId)} ${moved ? '移动到' : '留在'} ${LOC_CN[target] || target}，放置 1 密谋`);
     },
   },
 
