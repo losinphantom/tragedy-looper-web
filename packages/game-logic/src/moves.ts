@@ -3501,8 +3501,9 @@ const chooseLightOfHopeTarget: Move<TragedyGameState> = (
 export function settleAutomaticIncident(
   G: TragedyGameState,
   incident: IncidentOccurrence,
+  selectedTargets: Record<string, string>,
 ): boolean {
-  return settleIncident(G, incident, undefined) !== INVALID_MOVE;
+  return settleIncident(G, incident, undefined, selectedTargets) !== INVALID_MOVE;
 }
 
 // ── confirmIncidentsComplete: 确认事件处理完毕 ───────────────────────────────

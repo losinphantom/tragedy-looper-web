@@ -6,19 +6,23 @@ import { buildActiveRules } from '../scriptLoader';
 import { createEmptyTokenBag } from '../utils/tokenHelpers';
 
 type IncidentOptions = {
-  type: 'hospital_incident' | 'murder' | 'increasing_unease';
+  type: 'hospital_incident' | 'murder' | 'increasing_unease' | 'faraway_murder';
   culprit?: 'girl_student' | 'boy_student';
   paranoiaThresholdMet?: boolean;
   boyAtPrintedLimit?: boolean;
   hospitalIntrigue?: number;
   hospitalHasPair?: boolean;
   automatic?: boolean;
+  farawayTargets?: 0 | 1 | 2;
+  guardPatient?: boolean;
+  patientIsKeyPerson?: boolean;
 };
 
 function openIncident({
   type, culprit = 'girl_student', paranoiaThresholdMet = true, hospitalIntrigue = 0,
   boyAtPrintedLimit = paranoiaThresholdMet,
-  hospitalHasPair = type === 'hospital_incident', automatic = true,
+  hospitalHasPair = type === 'hospital_incident', automatic = true, farawayTargets = 0,
+  guardPatient = false, patientIsKeyPerson = false,
 }: IncidentOptions) {
   const game = {
     ...TragedyLooper,
@@ -41,13 +45,25 @@ function openIncident({
       G.v1.characters = {
         girl_student: { locationId: 'school', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: paranoiaThresholdMet ? 3 : 1 } },
         boy_student: { locationId: hospitalHasPair ? 'hospital' : 'shrine', alive: true, tokens: { ...createEmptyTokenBag(), paranoia: boyAtPrintedLimit ? 2 : 1 } },
-        patient: { locationId: 'hospital', alive: true, tokens: createEmptyTokenBag() },
-        office_worker: { locationId: 'city', alive: true, tokens: createEmptyTokenBag() },
+        patient: {
+          locationId: 'hospital', alive: true,
+          tokens: { ...createEmptyTokenBag(), intrigue: farawayTargets >= 1 ? 2 : 0, guard: guardPatient ? 1 : 0 },
+        },
+        office_worker: {
+          locationId: 'city', alive: true,
+          tokens: { ...createEmptyTokenBag(), intrigue: farawayTargets === 2 ? 3 : 0 },
+        },
       };
       G.v1.locations.hospital = { tokens: { ...createEmptyTokenBag(), intrigue: hospitalIntrigue } };
       G.v1.scheduledIncidents = [{ day: 2, incidentId: type }];
       G.v1.incidentCulprits = { [`2_${type}`]: culprit };
-      G.v1.activeRuleDefinitions = buildActiveRules(tragedySetId, [], {}, G.v1.scheduledIncidents);
+      if (type === 'faraway_murder') {
+        G.v1.characters.police_officer = {
+          locationId: 'city', alive: false, tokens: { ...createEmptyTokenBag(), intrigue: 3 },
+        };
+        if (patientIsKeyPerson) G.v1.hiddenRoles.patient = 'key_person';
+      }
+      G.v1.activeRuleDefinitions = buildActiveRules(tragedySetId, [], G.v1.hiddenRoles, G.v1.scheduledIncidents);
       return G;
     },
   };
@@ -202,5 +218,72 @@ it('retains the manual Increasing Unease checkpoint below all limits', () => {
     room.director.moves.resolveIncident('2_increasing_unease', false);
     room.director.moves.confirmIncidentsComplete();
     expect(room.state().ctx.phase).toBe('day_end');
+  } finally { room.close(); }
+});
+
+it.each([
+  { farawayTargets: 0, paranoiaThresholdMet: true },
+  { farawayTargets: 1, paranoiaThresholdMet: false },
+  { farawayTargets: 1, paranoiaThresholdMet: true },
+  { farawayTargets: 1, paranoiaThresholdMet: true, guardPatient: true },
+  { farawayTargets: 1, paranoiaThresholdMet: true, patientIsKeyPerson: true },
+] as const)('automatically resolves a fixed Faraway Murder result (%j)', options => {
+  const a = openIncident({ ...options, type: 'faraway_murder', culprit: 'girl_student' });
+  const b = openIncident({ ...options, type: 'faraway_murder', culprit: 'boy_student' });
+  try {
+    const occurred = options.paranoiaThresholdMet;
+    const guarded = 'guardPatient' in options;
+    const dies = occurred && options.farawayTargets > 0 && !guarded;
+    const first = expectAutomaticOutcome(a, occurred);
+    const second = expectAutomaticOutcome(b, occurred);
+    expect(first.ctx.phase).toBe('patientIsKeyPerson' in options ? 'time_spiral' : 'day_end');
+    expect(first.G.v1.characters.patient.alive).toBe(!dies);
+    expect(first.G.v1.characters.patient.tokens.guard).toBe(0);
+    expect(first.G.v1.characters.office_worker.alive).toBe(true);
+    expect(first.G.v1.characters.police_officer.alive).toBe(false);
+    const notice = first.G.v1.eventLogs.find(e => e.type === 'incident');
+    expect(notice?.payload).toMatchObject({ outcome: occurred ? 'triggered' : 'not_triggered' });
+    if (occurred && options.farawayTargets === 1) {
+      expect(notice?.payload).toMatchObject({ targetId: 'patient' });
+    } else {
+      expect(notice?.payload).not.toHaveProperty('targetId');
+    }
+    expect(second.G).toEqual(first.G);
+    expect(a.resume().G).toEqual(first.G);
+    expect(b.resume().G).toEqual(first.G);
+  } finally { a.close(); b.close(); }
+});
+
+it('keeps the same Faraway Murder wait when choosing between two regions, even if the secret trigger missed', () => {
+  const opts = { type: 'faraway_murder', farawayTargets: 2, paranoiaThresholdMet: false, boyAtPrintedLimit: true } as const;
+  const misses = openIncident({ ...opts, culprit: 'girl_student' });
+  const occurs = openIncident({ ...opts, culprit: 'boy_student' });
+  try {
+    expect(misses.state().ctx.phase).toBe('incidents');
+    expect(occurs.state().ctx.phase).toBe('incidents');
+    expect(misses.state().G).toEqual(occurs.state().G);
+    expect(occurs.director.getState()!.G.v1.pendingIncidents[0].targetSlots[0].eligibleCharacterIds)
+      .toEqual(['patient', 'office_worker']);
+
+    const id = '2_faraway_murder';
+    const before = occurs.director.getState()!._stateID;
+    occurs.director.moves.resolveIncident(id, true);
+    occurs.director.moves.resolveIncident(id, true, { target: 'police_officer' });
+    expect(occurs.director.getState()!._stateID).toBe(before);
+    occurs.director.moves.resolveIncident(id, true, { target: 'office_worker' });
+    expect(occurs.state().G.v1.characters.patient.alive).toBe(true);
+    expect(occurs.state().G.v1.characters.office_worker.alive).toBe(false);
+    misses.director.moves.resolveIncident(id, false);
+    expect(misses.state().G.v1.characters.office_worker.alive).toBe(true);
+  } finally { misses.close(); occurs.close(); }
+});
+
+it('leaves the sandbox Faraway Murder ruling manual with a single target', () => {
+  const room = openIncident({ type: 'faraway_murder', farawayTargets: 1, automatic: false });
+  try {
+    expect(room.state().ctx.phase).toBe('incidents');
+    expect(room.state().G.v1.characters.patient.alive).toBe(true);
+    room.director.moves.resolveIncident('2_faraway_murder', true, { target: 'patient' });
+    expect(room.state().G.v1.characters.patient.alive).toBe(false);
   } finally { room.close(); }
 });

@@ -7,6 +7,7 @@ import { collectEligibleAbilities } from './engine/goodwillResolver';
 import { getProcessor, resolveLoopBoundary } from './ruleEngine';
 import { getToken } from './utils/tokenHelpers';
 import { buildIncidentResolutionInteractions } from './runtime/interactionBuilder';
+import { getFarawayMurderTargetIds } from './runtime/incidents';
 import { settleAutomaticIncident } from './moves';
 import {
   buildGoodwillInteraction,
@@ -260,28 +261,36 @@ export function beginGoodwillWindowPhase(G: TragedyGameState): void {
   );
 }
 
-function canSettleFirstStepsIncidentFromPublicState(G: TragedyGameState, incidentId: string): boolean {
-  if (incidentId === 'suicide' || incidentId === 'hospital_incident') return true;
+// Undefined means the public board does not warrant skipping the ruling step.
+function getFirstStepsAutomaticIncidentSelections(
+  G: TragedyGameState, incidentId: string,
+): Record<string, string> | undefined {
+  if (incidentId === 'suicide' || incidentId === 'hospital_incident') return {};
+  if (incidentId === 'faraway_murder') {
+    // The secret culprit is irrelevant to this publicly defined target set.
+    const targets = getFarawayMurderTargetIds(G);
+    if (targets.length > 1) return undefined;
+    return targets.length === 1 ? { target: targets[0] } : {};
+  }
   if (incidentId === 'increasing_unease') {
-    // In First Steps the printed Paranoia limit is the trigger threshold.
-    // An automatic miss is safe only when every possible culprit is below it.
-    return Object.entries(G.v1.characters).every(([id, character]) => {
+    // An automatic miss is safe only when every living character is below their printed limit.
+    const alwaysMisses = Object.entries(G.v1.characters).every(([id, character]) => {
       if (!character.alive) return true;
       const limit = CHARACTERS[id]?.uneaseLimit;
       return limit !== undefined && getToken(character, 'paranoia') < limit;
     });
+    return alwaysMisses ? {} : undefined;
   }
-  if (incidentId !== 'murder') return false;
+  if (incidentId !== 'murder') return undefined;
 
-  // First Steps Murder can only target someone else alive in the culprit's area.
   // Skip the choice only when no publicly possible culprit could have a victim.
   const occupied = new Set<string>();
   for (const character of Object.values(G.v1.characters)) {
     if (!character.alive) continue;
-    if (occupied.has(character.locationId)) return false;
+    if (occupied.has(character.locationId)) return undefined;
     occupied.add(character.locationId);
   }
-  return true;
+  return {};
 }
 
 // Returns whether the phase must wait for the Mastermind.
@@ -321,10 +330,11 @@ export function beginIncidentsPhase(G: TragedyGameState): boolean {
   // The route must not depend on private trigger checks or the real culprit's choices.
   if (G.v1.settings.autoResolve
     && G.scriptOpen?.tragedySetId === 'first_steps'
-    && incidentInteractions.length === 1
-    && canSettleFirstStepsIncidentFromPublicState(G, incident.incidentId)
-    && settleAutomaticIncident(G, { ...incident, id: incident.sourceId })) {
-    return false;
+    && incidentInteractions.length === 1) {
+    const selections = getFirstStepsAutomaticIncidentSelections(G, incident.incidentId);
+    if (selections && settleAutomaticIncident(G, { ...incident, id: incident.sourceId }, selections)) {
+      return false;
+    }
   }
 
   if (G.v1.settings.autoResolve) {

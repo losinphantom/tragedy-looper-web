@@ -162,6 +162,12 @@ export function getIncreasingUneaseTargets(G: TragedyGameState): string[] {
     .map(([id]) => id);
 }
 
+export function getFarawayMurderTargetIds(G: TragedyGameState): string[] {
+  return Object.entries(G.v1.characters)
+    .filter(([, character]) => character.alive && getToken(character, 'intrigue') >= 2)
+    .map(([id]) => id);
+}
+
 export function buildIncidentTargetSlots(
   G: TragedyGameState,
   incidentId: string,
@@ -188,9 +194,7 @@ export function buildIncidentTargetSlots(
         slotId: 'target',
         label: '被害者',
         kind: 'character',
-        eligibleCharacterIds: Object.entries(G.v1.characters)
-          .filter(([_, c]) => c.alive && getToken(c, 'intrigue') >= 2)
-          .map(([id]) => id),
+        eligibleCharacterIds: getFarawayMurderTargetIds(G),
       }];
     case 'missing_person': {
       const forbiddenLocations = new Set(

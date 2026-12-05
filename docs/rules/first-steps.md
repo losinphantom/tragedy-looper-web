@@ -72,5 +72,6 @@
 - [官方 First Steps 速查表](https://images-cdn.zmangames.com/us-east-1/filer_public/e8/94/e894f8fb-cc64-4bcb-81da-dbd244f87420/en-looper-summary.pdf#page=1)：当天只有医院事件时，自动模式先判是否发生，发生后按医院密谋 0 / 1 / 2+ 结算：计作发生但无效果 / 医院角色死亡 / 主角也立即败北。医院的伤亡按固定顺序公开，不把秘密当事人排在最后。该路径对应 [Prevailing Secrecy（剧透）](https://images-cdn.zmangames.com/us-east-1/filer_public/d2/1b/d21bf5e1-0661-4d8d-aa02-369b4204b7db/en-tragedylooper-masterbook_lowrez.pdf#page=21) 的规则，不代表整剧本已导入。
 - [官方事件触发条件，第 25 页](https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=25)：First Steps 自动模式下，当天只有「不安扩散」且所有活人都低于各自的不安上限，直接宣布未发生。只要公开盘面有一人达到自己的上限，两种隐藏当事人分配都保留同一等待。若实际发生，剧作家仍须选合法目标，不能把两种指示物放在同一人身上。
 - 当天只有谋杀、且每区最多一位存活角色时，不论当事人是谁都不可能选到目标，可以由系统结算。只要公开版图还有同区存活角色，保持相同的等待流程，即使真实当事人落单。手动模式及同日多事件不变。
+- 当天只有远距离杀人，公开盘面符合条件的活人只有 0 或 1 位时，由系统裁定；单一目标照常检查护卫及关键人物败北。2 位以上则保留裁定，不因真实当事人不满足触发条件而提前跳过。见[规则书第 34 页](https://images-cdn.zmangames.com/us-east-1/filer_public/bc/e8/bce8e73f-d200-4a9f-be90-b3c59b8bb330/zm7470_tragedy_looper_rules.pdf#page=34)与[双客户端回归](../../packages/game-logic/src/runtime/firstStepsNoChoiceIncidents.test.ts)。这些是规则片段，不是第二篇官方剧本的整局验收。
 
 用两个独立 Chromium 会话连接本地服务器，运行内置教程至第 4 天获胜，全程没有手动事件裁定：第 1 天自动宣布「未发生」；第 3 天直接进入夜晚，事件已经公开且无人死亡。在第 3 天重载主角端，公开状态完全一致。此验证使用项目教程及临时空档案文件，不代表完整剧本集可用。
