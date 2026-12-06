@@ -11,6 +11,7 @@ import { PHASE_LABELS, getCharImageSrc, getCharLabel, CHARACTERS, getPlaymatImag
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
+import { SpentCardPiles } from './board/SpentCardPiles';
 import { LeaderCharacterChoiceControls } from './board/LeaderCharacterChoiceControls';
 // GoodwillPanel, IncidentPanel, ButterflyChoiceModal removed — now rendered inside InfoSidebar public tab
 import { getBoardInteractionState, getBoardHighlights, getLegalTargetsFromInteractionState, getModuleSurfaceViewModel } from './board/runtimeInteractionView';
@@ -702,6 +703,10 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       )}
 
       {/* Footer: Hand + Controls */}
+      <SpentCardPiles
+        locks={G.board?.usedOncePerLoopCards ?? []}
+        onPreview={(cardId, deckId) => setPreviewCard({ cardId, deckId })}
+      />
       <HandArea
         myHand={myHand}
         handDeckIds={handEntries.map(entry => entry.deckId)}
