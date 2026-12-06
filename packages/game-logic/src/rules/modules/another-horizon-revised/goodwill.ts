@@ -2,6 +2,7 @@ import { CHARACTERS, findRoleById, getRoleById } from '@tragedy/domain';
 import type { TargetSlot, TragedyGameState } from '../../../game';
 import { buildIncidentTargetSlots } from '../../../runtime/incidents';
 import { getToken } from '../../../utils/tokenHelpers';
+import { getHopeOverrideIgnoreGoodwill } from '../../../utils/effectiveValues';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { getGoodwillActivationValue } from '../../ahrTokenSemantics';
 import { isBackWorld } from '../../ahrWorldShift';
@@ -212,7 +213,9 @@ function canQueuePuppetizedGoodwillAbility(
   if (!SUPPORTED_PUPPETIZED_GOODWILL_ABILITIES.has(abilityId)) {
     return false;
   }
-  if (!hasPuppetizedGoodwillTrait(G, charId)) {
+  if (!isAliveOnBoardForGoodwill(G, charId)
+    || getHopeOverrideIgnoreGoodwill(G.v1.characters[charId]) === false
+    || !hasPuppetizedGoodwillTrait(G, charId)) {
     return false;
   }
   if (abilityId === 'outsider_gw3') {
@@ -228,8 +231,12 @@ function canQueueMastermindGoodwillAbility(
 ): boolean {
   if (!isAliveOnBoardForGoodwill(G, charId)) return false;
 
+  const character = G.v1.characters[charId];
+  const override = getHopeOverrideIgnoreGoodwill(character);
+  if (override === false) return false;
   const roleDef = getRoleDefinitionForCharacter(G, charId);
-  if (!roleDef || roleDef.goodwillRefusal === 'none') return false;
+  if (override !== true && !hasPuppetizedGoodwillTrait(G, charId)
+    && (!roleDef || roleDef.goodwillRefusal === 'none')) return false;
 
   const usageKey = `${charId}_${abilityId}`;
   const usage = G.v1.loopState.abilityUsage[usageKey];
@@ -238,10 +245,7 @@ function canQueueMastermindGoodwillAbility(
 
   switch (abilityId) {
     case 'doctor_gw2':
-      if (isBackWorld(G)) {
-        return getToken(G.v1.characters[charId], 'paranoia') >= 2;
-      }
-      return getToken(G.v1.characters[charId], 'goodwill') >= 2;
+      return getGoodwillActivationValue(G, character) >= 2;
     case 'higher_being_gw2':
       if (isBackWorld(G)) {
         return getToken(G.v1.mastermind, 'paranoia') >= 1;

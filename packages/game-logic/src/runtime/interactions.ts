@@ -1,4 +1,4 @@
-import { MZ_MAGICIAN_TELEPORT_RULE_ID } from '../rules/midnightZoneMagician';
+import { canPassWithMastermindNext } from '../phaseAdvancePolicy';
 import { buildIncidentOccurrenceViews } from './incidentSchedule';
 import type {
   PendingIncident,
@@ -288,7 +288,7 @@ function recordInteractionFacts(
   // bookkeeping would leave sequence gaps in the opponent's public history.
   const isJournaled = (interaction: RuntimeInteraction) =>
     !(interaction.kind === 'mastermind_ability' && !interaction.mandatory
-      && (interaction.phase === 'day_end' || interaction.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID));
+      && (interaction.phase === 'day_end' || canPassWithMastermindNext(interaction)));
   previousInteractions = previousInteractions.filter(isJournaled);
   nextInteractions = nextInteractions.filter(isJournaled);
   const previousMap = new Map(previousInteractions.map(interaction => [interaction.id, interaction]));

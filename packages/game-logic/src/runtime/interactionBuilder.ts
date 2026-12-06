@@ -1,4 +1,4 @@
-import { MZ_MAGICIAN_TELEPORT_RULE_ID } from '../rules/midnightZoneMagician';
+import { canPassWithMastermindNext } from '../phaseAdvancePolicy';
 import type { RuntimeInteraction, TragedyGameState } from '../game';
 import { buildIncidentTargetSlots, getCrowdIncidentTriggerStatus } from './incidents';
 import { buildIncidentInstanceKey } from '../scriptLoader';
@@ -62,7 +62,7 @@ export function buildRuntimeInteractions(
     kind: 'mastermind_ability' as const,
     actorSeat: '0',
     phase: phase === 'day_end' ? 'day_end' : ability.phase ?? 'mastermind_abilities',
-    blocking: ability.mandatory || (phase !== 'day_end' && ability.ruleId !== MZ_MAGICIAN_TELEPORT_RULE_ID),
+    blocking: ability.mandatory || (phase !== 'day_end' && !canPassWithMastermindNext(ability)),
     sourceId: ability.id,
     ruleId: ability.ruleId,
     characterId: ability.characterId,

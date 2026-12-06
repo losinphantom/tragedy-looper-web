@@ -25,8 +25,9 @@ import { emitAbilityResolveEffects, snapshotGameState } from './abilityEffects';
 
 import type { Move } from 'boardgame.io';
 import { INVALID_MOVE } from 'boardgame.io/core';
+import { collectModulePendingGoodwillAbilities } from './rules/moduleGoodwill';
 import type { TargetSlot, TragedyGameState } from './game';
-import { canPhaseAdvanceViaMove, getManualPhaseAdvanceDecision } from './phaseAdvancePolicy';
+import { canPassWithMastermindNext, canPhaseAdvanceViaMove, getManualPhaseAdvanceDecision, isAhrMastermindGoodwillChoice } from './phaseAdvancePolicy';
 import { canSkipToFinalGuess, usesPairedFinalGuesses } from './finalGuessPolicy';
 import { addToken, getToken } from './utils/tokenHelpers';
 import { applyCharacterTokenDelta } from './rules/ahrState';
@@ -326,8 +327,8 @@ function hasPendingPhaseCheckpointWork(
     && G.v1.goodwillInteraction.phase !== 'idle'
     && G.v1.goodwillInteraction.phase !== 'done';
   const hasPendingMastermindAbilities = G.v1.pendingAbilities.some(ability =>
-    phase === 'mastermind_abilities' && ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID
-      ? ability.mandatory
+    phase === 'mastermind_abilities' && canPassWithMastermindNext(ability)
+      ? false
       : phase !== 'day_end' || ability.mandatory || !canResolvePendingAbilityAtPhase(G, ability, phase),
   );
   const hasPendingIncidentInteractions = hasPendingIncidentResolutionInteractions(G);
@@ -475,7 +476,7 @@ const advancePhase: Move<TragedyGameState> = (
   if (phase !== 'mastermind_plan' && phase !== 'protagonist_plan') {
     const hasPendingAbilitiesForPhase = (phase === 'mastermind_abilities' || phase === 'day_end')
       && G.v1.pendingAbilities.some(ability =>
-        phase !== 'mastermind_abilities' || ability.ruleId !== MZ_MAGICIAN_TELEPORT_RULE_ID || ability.mandatory,
+        phase !== 'mastermind_abilities' || !canPassWithMastermindNext(ability),
       );
     const hasMandatoryPendingAbilities = (phase === 'mastermind_abilities' || phase === 'day_end')
       && (G.v1.pendingAbilities || []).some(ability => ability.mandatory);
@@ -509,7 +510,7 @@ const advancePhase: Move<TragedyGameState> = (
     return;
   }
 
-  // A pass and the absence of a Magician use the same phase advance.
+  // A private pass and absence of the choice use the same phase advance.
   if (phase === 'mastermind_abilities' && G.v1.pendingAbilities.length > 0) {
     G.v1.pendingAbilities = [];
     G.v1.abilityPhase = 'done';
@@ -1992,6 +1993,11 @@ const confirmAbility: Move<TragedyGameState> = (
     targetSlots = buildModuleAbilityTargetSlots(G, ability.ruleId, characterId);
     if (targetSlots.length === 0) return INVALID_MOVE;
   }
+  if (isAhrMastermindGoodwillChoice(ability.ruleId)) {
+    const current = collectModulePendingGoodwillAbilities({ G }).find(choice => choice.id === abilityId);
+    if (!current) return INVALID_MOVE;
+    targetSlots = current.targetSlots;
+  }
   if (!validateSelectedTargetSlots(targetSlots, selectedTargets)) return INVALID_MOVE;
   if (ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID && Object.keys(selectedTargets ?? {}).length !== 2) return INVALID_MOVE;
 
@@ -2087,7 +2093,27 @@ const confirmAbility: Move<TragedyGameState> = (
       },
     });
     emitAbilityResolveEffects(G, flowId, ctx.phase || undefined, abilitySnapshot);
-  } else if ((ability.ruleId === 'ahr_puppetized_goodwill_ability' || ability.ruleId === 'ahr_mastermind_goodwill_ability') && ability.abilityId) {
+  } else if (isAhrMastermindGoodwillChoice(ability.ruleId) && ability.abilityId) {
+    if (ability.ruleId === 'ahr_puppetized_goodwill_ability') {
+      const announcedTargets = Object.fromEntries(targetSlots.map(slot => [slot.slotId, selectedTargets![slot.slotId]]));
+      const label = CHARACTERS[ability.characterId]?.goodwillAbilities
+        .find(entry => entry.id === ability.abilityId)?.label['zh-CN'] ?? ability.abilityId;
+      const detail = formatGoodwillSelectionDetail(targetSlots, announcedTargets);
+      const summary = `剧作家使用 ${label}${detail ? `：${detail}` : ''}`;
+      appendProjectedTimelineFact(G, {
+        type: 'ability_declared',
+        flowId,
+        source: { system: 'move', id: 'announceMastermindGoodwill', phase: ctx.phase || undefined },
+        actor: { role: 'mastermind', seatId: '0', characterId: toTimelineActorCharacterId(ability.characterId) },
+        visibility: createPublicTimelineVisibility(),
+        payload: {
+          family: 'declaration', type: 'ability_declared', subject: 'ability',
+          summary, abilityId: ability.abilityId, selectedTargets: announcedTargets,
+          metadata: buildTimelineCompatibilityMetadata({ publicLog: [summary] }),
+        },
+        gameTime: { phase: ctx.phase || null },
+      });
+    }
     executeGoodwillAbility(G, ability.characterId, ability.abilityId, selectedTargets);
     if (!(ability.ruleId === 'ahr_mastermind_goodwill_ability' && ability.abilityId === 'doctor_gw2')) {
       markAbilityUsed(
@@ -2195,7 +2221,17 @@ const confirmAbility: Move<TragedyGameState> = (
     G.v1.pendingAbilities = [...followUps, ...timed];
   }
 
-  if (ctx.phase === 'mastermind_abilities') refreshMidnightZoneMagicianChoices(G);
+  if (ctx.phase === 'mastermind_abilities') {
+    refreshMidnightZoneMagicianChoices(G);
+    if (G.v1.pendingAbilities.some(pending => isAhrMastermindGoodwillChoice(pending.ruleId))) {
+      const current = new Map(collectModulePendingGoodwillAbilities({ G }).map(choice => [choice.id, choice]));
+      G.v1.pendingAbilities = G.v1.pendingAbilities.flatMap(pending => {
+        if (!isAhrMastermindGoodwillChoice(pending.ruleId)) return [pending];
+        const refreshed = current.get(pending.id);
+        return refreshed ? [{ ...pending, targetSlots: refreshed.targetSlots }] : [];
+      });
+    }
+  }
   // 检查阶段转换
   finalizePendingAbilityResolution(G, ctx.phase);
 };
@@ -2215,7 +2251,7 @@ const skipAbility: Move<TragedyGameState> = (
   if (!canResolvePendingAbilityAtPhase(G, ability, ctx.phase || '')) return INVALID_MOVE;
 
   // 强制能力不能跳过
-  if (ability.mandatory || ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID) return INVALID_MOVE;
+  if (ability.mandatory || canPassWithMastermindNext(ability)) return INVALID_MOVE;
 
   // 从队列移除
   G.v1.pendingAbilities.splice(idx, 1);
@@ -2263,7 +2299,7 @@ const finishAbilities: Move<TragedyGameState> = (
   if (playerID !== '0' || ctx.phase === 'day_end') return INVALID_MOVE;
   if (G.v1.pendingAbilities.length === 0
     || (ctx.phase === 'mastermind_abilities'
-      && G.v1.pendingAbilities.every(ability => ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID))) return INVALID_MOVE;
+      && G.v1.pendingAbilities.every(canPassWithMastermindNext))) return INVALID_MOVE;
   if (
     G.v1.pendingAbilities.some(ability => !canResolvePendingAbilityAtPhase(G, ability, ctx.phase || ''))
   ) {

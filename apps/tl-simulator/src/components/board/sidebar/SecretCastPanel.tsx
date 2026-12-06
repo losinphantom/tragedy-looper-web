@@ -1,4 +1,4 @@
-import { MZ_MAGICIAN_TELEPORT_RULE_ID } from '@tragedy/game-logic';
+import { canPassWithMastermindNext, MZ_MAGICIAN_TELEPORT_RULE_ID } from '@tragedy/game-logic';
 import React, { useMemo, useState } from 'react';
 import { findRoleById } from '@tragedy/domain';
 import { getCharLabel, t } from '../boardHelpers';
@@ -360,7 +360,7 @@ export const SecretCastPanel: React.FC<SecretCastPanelProps> = ({
                               >
                                 ✓ 确认
                               </button>
-                              {!ability.mandatory && !passWithNext && !isMagicianMove && (
+                              {!ability.mandatory && !passWithNext && !canPassWithMastermindNext(ability) && (
                                 <button
                                   disabled={isDisabled}
                                   onClick={() => abilityMoves.skipAbility(ability.id)}

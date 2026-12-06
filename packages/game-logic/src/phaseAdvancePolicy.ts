@@ -1,3 +1,14 @@
+import { MZ_MAGICIAN_TELEPORT_RULE_ID } from './rules/midnightZoneMagician';
+
+export function isAhrMastermindGoodwillChoice(ruleId: string): boolean {
+  return ruleId === 'ahr_puppetized_goodwill_ability' || ruleId === 'ahr_mastermind_goodwill_ability';
+}
+
+export function canPassWithMastermindNext(ability: { ruleId: string; mandatory: boolean }): boolean {
+  return !ability.mandatory && (ability.ruleId === MZ_MAGICIAN_TELEPORT_RULE_ID
+    || isAhrMastermindGoodwillChoice(ability.ruleId));
+}
+
 export type GoodwillInteractionPhase = 'idle' | 'leader_choosing' | 'mastermind_resolving' | 'spellcaster_choice' | 'done';
 
 export type PhaseAdvanceAction = 'advancePhase' | 'finishAbilities' | 'skipAllAbilities';

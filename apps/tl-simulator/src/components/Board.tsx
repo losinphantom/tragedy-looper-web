@@ -1,4 +1,4 @@
-import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getGoodwillNinjaClaimChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, MZ_MAGICIAN_TELEPORT_RULE_ID, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getGoodwillNinjaClaimChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, canPassWithMastermindNext, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -141,7 +141,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   );
   const pendingAbilities = G.v1.pendingAbilities || [];
   const needsSeparateRuling = (ability: { ruleId: string; mandatory: boolean }) =>
-    ctx.phase !== 'mastermind_abilities' || ability.mandatory || ability.ruleId !== MZ_MAGICIAN_TELEPORT_RULE_ID;
+    ctx.phase !== 'mastermind_abilities' || !canPassWithMastermindNext(ability);
   const hasPendingAbilitiesForPhase = pendingAbilities.some(needsSeparateRuling)
     || interactionState.abilityPanel.entries.some(needsSeparateRuling);
   const hasMandatoryPendingAbilities = pendingAbilities.some((ability) => ability.mandatory)

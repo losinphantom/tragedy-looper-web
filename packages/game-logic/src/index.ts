@@ -151,6 +151,7 @@ export type {
   CreateTimelineCheckpointInput,
 } from './timeline/factWriter';
 export {
+  canPassWithMastermindNext,
   canPhaseAdvanceViaMove,
   getManualPhaseAdvanceDecision,
   isMastermindOnlyAdvancePhase,
