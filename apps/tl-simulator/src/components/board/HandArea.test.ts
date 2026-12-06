@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { getAdvanceButtonState, parseHandDropTargetId } from './HandArea';
 
 describe('getAdvanceButtonState', () => {
+  it.each([false, true])('requires a full set of cards before advancing (%s)', hasCompletedPlan => {
+    expect(getAdvanceButtonState({
+      isMyPlanPhase: true, isReady: false, hasCompletedPlan, isManualPhase: true,
+      isMastermind: true, isLeader: false, phase: 'mastermind_plan',
+      hasPendingAbilitiesForPhase: false, hasMandatoryPendingAbilities: false,
+    }).canAdvance).toBe(hasCompletedPlan);
+  });
+
   it('disables NEXT in mastermind_abilities while mandatory work is still pending', () => {
     expect(getAdvanceButtonState({
       isMyPlanPhase: false,

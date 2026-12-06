@@ -3,12 +3,11 @@ import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
 import type { TragedyGameState } from '../game/game';
-import { getCardImageUrl } from './board/boardHelpers';
+import { getCardImageUrl, getCardLabel } from './board/boardHelpers';
 import { ReferenceSheetModal } from './ReferenceSheetModal';
 import { ScriptSelectorScreen } from './ScriptSelectorScreen';
 import { LobbyWaitScreen } from './LobbyWaitScreen';
-import { TimeDials, PhaseFlowGraphic } from './GraphicalTrackers';
-import { PHASE_LABELS, PHASE_HINTS, getCharImageSrc, getCharLabel, CHARACTERS } from './board/boardHelpers';
+import { PHASE_LABELS, getCharImageSrc, getCharLabel, CHARACTERS } from './board/boardHelpers';
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
@@ -23,7 +22,8 @@ import { MovementAnimationLayer } from './animations/MovementAnimationLayer';
 import { ResolutionOverlay } from './animations/ResolutionOverlay';
 import { MastermindConsole } from './board/MastermindConsole';
 import { FinalGuessOverlay } from './board/FinalGuessOverlay';
-import { PhaseTransitionBanner } from './board/PhaseTransitionBanner';
+import { buildResolutionSequenceModel } from './animations/resolutionSequenceModel';
+import type { TableOutcome } from './board/PlayedTableCards';
 
 type LeaderModeDialogStateInput = {
   phase: string;
@@ -71,7 +71,18 @@ export function getLeaderModeDialogState(input: LeaderModeDialogStateInput): { s
 // ── Inner Board ──────────────────────────────────────────────────────────────
 
 const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, moves, playerID, matchID }) => {
-  const { displayedG, isAnimating: _isAnimating } = useAnimation();
+  const { displayedG, currentAnimation } = useAnimation();
+  const frame = currentAnimation?.type === 'resolve_effect' || currentAnimation?.type === 'resolve_move'
+    ? currentAnimation : undefined;
+  const resolution = frame && buildResolutionSequenceModel(frame);
+  const targetType = frame?.payload?.targetType;
+  const targetId = frame?.payload?.targetId;
+  const tableOutcome: TableOutcome | undefined = resolution && targetId
+    && (targetType === 'character' || targetType === 'location')
+    ? {
+      targetType, targetId,
+      label: resolution.summary === '被"禁止移动"抵消' ? '移动受阻' : resolution.summary,
+    } : undefined;
   const G = displayedG as TragedyGameState;
   const viewerSeatId = playerID ?? null;
   const isSpectator = viewerSeatId === null;
@@ -90,7 +101,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   // ── Drag-to-Move State ──
   const [draggingCharId, setDraggingCharId] = useState<string | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [previewCardId, setPreviewCardId] = useState<string | null>(null);
+  const [previewCard, setPreviewCard] = useState<{ cardId: string; deckId?: string } | null>(null);
   const [flyingCards, setFlyingCards] = useState<FlyingCardData[]>([]);
   const pendingFlightRef = useRef<{ rect: DOMRect, templateId: string } | null>(null);
   const prevPlayedCardsLenRef = useRef(G.v1.playedCards?.length || 0);
@@ -120,7 +131,6 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const spentDeckIds = new Set(G.v1.playedCards.map(card => card.playedFromDeck).filter(Boolean));
 
   const phaseName = PHASE_LABELS[ctx.phase || ''] || ctx.phase || '';
-  const phaseHint = PHASE_HINTS[ctx.phase || ''] || '';
 
   const canPlayCards = (isMastermind && ctx.phase === 'mastermind_plan') ||
                        (!isMastermind && ctx.phase === 'protagonist_plan');
@@ -442,8 +452,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   // ── Main game board ──
   return (
-    <div className="h-screen bg-obsidian-900 text-slate-100 font-sans selection:bg-blood-500/30 flex flex-col overflow-hidden relative">
-      <PhaseTransitionBanner phase={ctx.phase || 'idle'} />
+    <div className="tl-table-shell bg-obsidian-900 text-slate-100 font-sans selection:bg-blood-500/30 flex flex-col relative">
       {isProtagonist && canSkipToFinalGuess(_realG, ctx.phase) && (
         <div className="relative z-40 flex flex-wrap items-center justify-center gap-2 bg-obsidian-900 px-3 py-2 text-sm">
           <span>所有主角同意后将跳过剩余轮回，且不能返回。</span>
@@ -452,15 +461,6 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
             {agreedToSkip ? '撤回同意' : '同意进入最终猜测'}
           </button>
           <span>{skipApprovals.length}/{protagonistSeats.length} 已同意</span>
-        </div>
-      )}
-      {/* ── 剧作家能力：主角等待提示条（剧作家侧已集成到右侧栏） ── */}
-      {interactionState.abilityPanel.visible && !isMastermind && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] rounded-2xl border border-blood-800/30 bg-obsidian-900/95 px-8 py-4 shadow-[0_8px_40px_rgba(0,0,0,0.7)] backdrop-blur-xl">
-          <div className="text-center">
-            <div className="text-[10px] font-black uppercase tracking-[0.24em] text-blood-300 mb-1">剧作家能力处理中</div>
-            <div className="text-[11px] text-slate-400">盘面保持可见，等待剧作家完成裁定。</div>
-          </div>
         </div>
       )}
       {/* GoodwillPanel, IncidentPanel, ButterflyChoiceModal — now inside InfoSidebar public tab */}
@@ -472,13 +472,15 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       </div>
 
       {/* ── Header ── */}
-      <header className="flex justify-between items-center bg-obsidian-900/70 px-6 py-1 border-b border-white/5 backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.5)] relative z-40 min-h-[60px]">
+      <header className="tl-table-header flex justify-between items-center border-b border-white/10 relative z-40">
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-blood-700/30 to-transparent"></div>
-        <h1 className="text-2xl font-black font-serif tracking-widest bg-clip-text text-transparent bg-gradient-to-r from-blood-500 via-blood-400 to-gold-500 drop-shadow-lg whitespace-nowrap">
-          惨剧轮回 <span className="text-base opacity-60 font-sans text-slate-300 ml-2 align-middle">TRAGEDY LOOPER</span>
-        </h1>
-        <PhaseFlowGraphic phase={ctx.phase || ''} phaseName={phaseName} phaseHint={phaseHint} />
-        <div className="flex items-center gap-5">
+        <h1 className="tl-wordmark font-serif">惨剧轮回</h1>
+        <div className="tl-phase-clock" aria-label="对局进度">
+          <span>第 {G.loopIndex + 1} 轮 · 第 {G.day} 天</span>
+          <strong>{phaseName}</strong>
+          {G.v1.ex?.enabled && <span>Ex {G.v1.ex.gauge}</span>}
+        </div>
+        <div className="tl-table-tools flex items-center gap-3">
           <div className="text-[11px] font-black tracking-widest uppercase">
             {isMastermind ? (
               <span className="text-blood-500 drop-shadow-[0_0_8px_rgba(225,29,72,0.8)]">■ 剧本家</span>
@@ -488,7 +490,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
               <span className="text-loop-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.8)]">■ 主角</span>
             )}
           </div>
-          <div className="flex items-center gap-2 text-[10px] font-bold tracking-wider">
+          <div className="tl-room-players flex items-center gap-2 text-[10px] font-bold tracking-wider">
             {matchID && <span className="text-slate-600 mr-1">#{matchID}</span>}
             {roomPlayers.map(p => {
               const sc: Record<number, [string, string, string, string]> = {
@@ -533,24 +535,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         </div>
       </header>
 
-      {/* ── Main content ── */}
-      <div className="flex-1 flex overflow-hidden relative z-10 w-full max-w-[1900px] mx-auto">
-
-        {/* Left Sidebar (Time Dials) */}
-        <aside className="w-[140px] lg:w-[180px] 2xl:w-[260px] p-2 lg:p-3 2xl:p-4 pr-0 flex flex-col shrink-0 z-20">
-          <TimeDials
-            day={G.day}
-            daysPerLoop={G.daysPerLoop}
-            loopIndex={G.loopIndex}
-            maxLoops={G.maxLoops}
-            exGauge={G.v1.ex?.gauge ?? 0}
-            exEnabled={!!G.v1.ex?.enabled}
-          />
-        </aside>
-
-        {/* Board Layout */}
-        <main className="flex-1 min-w-0 flex flex-col p-4 relative z-0 hide-scrollbar overflow-hidden" onClick={() => setFocusCharId(null)}>
-          <div className="grid grid-cols-2 grid-rows-2 gap-1 2xl:gap-2 flex-1 min-h-0 w-full mx-auto relative shadow-[0_10px_40px_rgba(0,0,0,0.8)] bg-obsidian-900 border border-slate-700/50 rounded-xl p-1 2xl:p-2 backdrop-blur-3xl">
+      <div className="tl-table-content relative z-10">
+        <main className="tl-felt" onClick={() => setFocusCharId(null)}>
+          <div className="tl-four-locations">
             {['hospital', 'shrine', 'city', 'school'].map((locId, idx) => (
               <LocationPanel
                 key={locId}
@@ -560,6 +547,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
                 characters={G.v1.characters}
                 locationIntrigue={G.v1.locations[locId]?.tokens?.intrigue || 0}
                 playedCards={G.v1.playedCards}
+                tableOutcome={tableOutcome}
                 focusCharId={focusCharId}
                 draggingCharId={draggingCharId}
                 isMastermind={isMastermind}
@@ -578,7 +566,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
                 playerID={viewerSeatId}
                 phase={ctx.phase || ''}
                 onRecallCard={(cardId) => moves.recallCard(cardId)}
-                onPreviewCard={(cardTemplateId) => setPreviewCardId(cardTemplateId)}
+                onPreviewCard={(cardId, deckId) => setPreviewCard({ cardId, deckId })}
                 flyingCardIds={new Set(flyingCards.map(fc => fc.targetCardId).filter((id): id is string => id != null))}
                 highlightSemantic={boardHighlights.locations[locId]?.semantic ?? 'none'}
                 characterHighlights={Object.fromEntries(
@@ -726,7 +714,8 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         isLeader={viewerSeatId === G.v1.leader}
         goodwillInteractionPhase={interactionState.goodwillPanel.phase}
         hasLoopResultPanel={interactionState.loopResultPanel.visible}
-        hasBlockingRuntimeInteraction={hasBlockingRuntimeInteraction}
+        hasBlockingRuntimeInteraction={hasBlockingRuntimeInteraction || !!frame
+          || currentAnimation?.type === 'resolve_flip_all' || currentAnimation?.type === 'char_move'}
         hasPendingAbilitiesForPhase={hasPendingAbilitiesForPhase}
         hasMandatoryPendingAbilities={hasMandatoryPendingAbilities}
         moves={{
@@ -743,7 +732,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
           recallCard: moves.recallCard,
           toggleReady: moves.toggleReady,
         }}
-        onPreviewCard={(cardTemplateId) => setPreviewCardId(cardTemplateId)}
+        onPreviewCard={(cardId, deckId) => setPreviewCard({ cardId, deckId })}
         onRecallCard={(playedCardId) => moves.recallCard(playedCardId)}
       />
 
@@ -779,15 +768,15 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       )}
 
       {/* Card Preview Modal */}
-      {previewCardId && (
+      {previewCard && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm cursor-pointer"
-          onClick={() => setPreviewCardId(null)}
+          onClick={() => setPreviewCard(null)}
         >
-          <div className="relative max-w-[400px] max-h-[90vh] transform transition-all animate-in fade-in zoom-in-95 duration-200">
+          <div data-card-preview="" className="relative max-w-[min(400px,90vw)] max-h-[90vh] transform transition-all animate-in fade-in zoom-in-95 duration-200">
             <img
-              src={getCardImageUrl(previewCardId)}
-              alt={previewCardId}
+              src={getCardImageUrl(previewCard.cardId, previewCard.deckId)}
+              alt={getCardLabel(previewCard.cardId)}
               className="w-full h-auto rounded-2xl shadow-[0_0_60px_rgba(255,255,255,0.15)] border-2 border-white/20"
               onClick={(e) => e.stopPropagation()}
             />

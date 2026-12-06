@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { getCharLabel, getCharImageSrc, getPlayedCardRenderUrl, CHARACTERS } from './boardHelpers';
+import { getCharLabel, getCharImageSrc, CHARACTERS } from './boardHelpers';
 import type { PlayedCard, CharacterState } from '@tragedy/game-logic';
 import { FloatingNumber, type FloatingNumberType } from '../animations/FloatingNumber';
 import type { HighlightSemantic } from './runtimeInteractionView';
 import { cn } from '../../lib/utils';
+import { PlayedTableCards, type TableOutcome } from './PlayedTableCards';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -20,6 +21,8 @@ export interface CharacterCardProps {
   nameFs: number;
   tokenFs: number;
   playedCards: PlayedCard[];
+  tableOutcome?: TableOutcome;
+  onPreviewCard?: (id: string, deckId?: string) => void;
   isFocused: boolean;
   isDragging: boolean;
   isMastermind: boolean;
@@ -42,7 +45,7 @@ export interface CharacterCardProps {
 
 export const CharacterCard: React.FC<CharacterCardProps> = ({
   charId, char, cardW, cardH, tokenBarH, nameFs, tokenFs,
-  playedCards, isFocused, isDragging, isMastermind, isCardPlayMode,
+  playedCards, tableOutcome, onPreviewCard, isFocused, isDragging, isMastermind, isCardPlayMode,
   onClickCard, onPointerDown, onPointerUp, onPointerLeave,
   onViewChar, onKillChar, onModifyToken, onModifyExCard, flyingCardIds,
   highlightSemantic = 'none',
@@ -148,7 +151,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     const sharedClass = `flex-1 flex items-center justify-center bg-obsidian-800 ${extraClass}`;
     const textClass = `font-black font-sans ${toneClass}`;
 
-    if (!isMastermind) {
+    if (!isMastermind || isCardPlayMode) {
       return (
         <div className={sharedClass}>
           <span className={textClass} style={{ fontSize: tokenFs }}>
@@ -178,7 +181,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       ref={setNodeRef}
       data-char-id={charId}
       className={cn(
-        'relative group/char transition-all',
+        'tl-character relative group/char transition-all',
         isCardPlayMode ? 'cursor-crosshair' : '',
         isFocused ? 'z-[100]' : 'z-30 hover:z-40',
         isDragging ? 'opacity-50 scale-95' : '',
@@ -207,9 +210,9 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       )}
 
       {/* Ex Card Badge */}
-      {(isMastermind || (char.exCardCount ?? 0) > 0) && (
+      {((isMastermind && !isCardPlayMode) || (char.exCardCount ?? 0) > 0) && (
         <div className="absolute top-1 left-1 z-50">
-          {isMastermind ? (
+          {isMastermind && !isCardPlayMode ? (
             <button
               onClick={(e) => { e.stopPropagation(); onModifyExCard?.(charId, 1); }}
               onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onModifyExCard?.(charId, -1); }}
@@ -259,7 +262,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       {/* Token Card */}
       <div
         className={cn(
-          'relative bg-obsidian-800 rounded-lg flex flex-col items-center justify-between border transition-all',
+          'tl-character-portrait relative bg-obsidian-800 rounded-lg flex flex-col items-center justify-between border transition-all',
           recentlyDead ? 'duration-[2000ms]' : 'duration-300',
           borderState,
           isOver && isCardPlayMode ? 'ring-2 ring-gold-300/80 shadow-[0_0_30px_rgba(251,191,36,0.45)] border-gold-300' : '',
@@ -281,32 +284,6 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           <span className="font-bold font-serif text-slate-100 drop-shadow-[0_2px_2px_rgba(0,0,0,1)] tracking-widest block" style={{ fontSize: nameFs }}>
             {getCharLabel(charId)}
           </span>
-        </div>
-
-        {/* Played card indicators */}
-        <div className="absolute inset-x-0 bottom-[44px] flex items-end justify-center pointer-events-none z-50">
-          {charPlayedCards.length > 0 && (
-            <div className="relative w-10 h-14 transition-transform group-hover/char:-translate-y-2 group-hover/char:scale-110">
-              {charPlayedCards.map((c, idx) => {
-                const isMastermindCard = c.owner === 'mastermind';
-                const offsetClass = isMastermindCard ? 'rotate-[-8deg] -translate-x-[8px] translate-y-[2px]' : 'rotate-[8deg] translate-x-[8px]';
-                return (
-                  <div
-                    key={c.id}
-                    className={`absolute inset-0 bg-obsidian-900 border-[1.5px] border-slate-300/80 rounded shadow-[0_4px_10px_rgba(0,0,0,0.8)] bg-cover bg-center origin-bottom transform transition-all ${offsetClass} ${flyingCardIds?.has(c.id) ? 'opacity-0' : ''}`}
-                    data-played-card-id={c.id}
-                    style={{
-                      backgroundImage: `url('${getPlayedCardRenderUrl(c)}')`,
-                      zIndex: 50 + idx
-                    }}
-                  ></div>
-                );
-              })}
-              <div className="absolute -top-1.5 -right-3.5 bg-blood-600 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border border-obsidian-900 shadow-glow-red z-[60]">
-                {charPlayedCards.length}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Token Counters — Paranoia shows current/threshold */}
@@ -340,6 +317,13 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           />
         </div>
       </div>
+
+      <PlayedTableCards
+        cards={charPlayedCards}
+        flyingCardIds={flyingCardIds}
+        outcome={tableOutcome}
+        onPreview={onPreviewCard}
+      />
 
       {/* ── Focused Action Buttons ── */}
       {!isCardPlayMode && isFocused && (

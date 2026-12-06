@@ -51,3 +51,44 @@
 .animate-float-up-fade {
   animation: floatUpFade 1.5s ease-out forwards;
 }
+
+/* Play space: the artwork is the board, and action cards stay with their target. */
+.tl-table-shell { height: 100dvh; overflow: hidden; }
+.tl-table-header { min-height: 60px; gap: 16px; padding: 8px 20px; background: #141619; }
+.tl-wordmark { font-size: 1.4rem; font-weight: 800; white-space: nowrap; letter-spacing: .12em; }
+.tl-phase-clock { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; font-size: 1rem; color: #e8cf95; }
+.tl-phase-clock strong { color: #f7f4e9; font-weight: 750; }
+.tl-table-content { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1; min-height: 0; width: min(100%, 1900px); margin: 0 auto; overflow: auto; }
+.tl-felt { min-width: 0; padding: 10px; overflow: auto; }
+.tl-four-locations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; min-height: 100%; gap: 3px; padding: 4px; background: #25201b; border: 1px solid #8f7950; }
+.tl-board-location { background: #17191c; overflow: clip; }
+.tl-board-landscape { opacity: .87; }
+.tl-location-cards { margin-top: auto; align-self: end; }
+.tl-card-group { width: max-content; max-width: 100%; }
+.tl-laid-cards { display: flex; align-items: flex-start; gap: 4px; padding: 3px 0 0; }
+.tl-laid-card { width: min(55px, 46%); min-width: 38px; flex: 0 1 55px; border: 1px solid #b9a47d; border-radius: 4px; overflow: hidden; box-shadow: 0 3px 8px #000a; background: #1c1a17; }
+.tl-laid-card img { display: block; width: 100%; aspect-ratio: 373 / 526; object-fit: cover; }
+.tl-table-outcome { width: max-content; max-width: 100%; padding: 3px 5px; margin-top: 4px; border-left: 2px solid #e5c482; color: #ffe5aa; background: #15120ef2; font-size: 0.875rem; line-height: 1.3; font-weight: 700; }
+.tl-character { max-width: 100%; }
+.tl-hand-scroll { min-width: 0; overflow-x: auto; align-items: start; }
+@media (max-width: 840px) {
+  .tl-room-players, .tl-wordmark { display: none; }
+  .tl-table-header { padding-inline: 8px; flex-wrap: wrap; gap: 4px; }
+  .tl-phase-clock { flex-wrap: wrap; gap: 4px 9px; }
+  .tl-table-content { display: block; }
+  .tl-table-content > aside { width: 100%; min-height: min(40dvh, 280px); }
+  .tl-four-locations { min-height: 0; grid-template-rows: auto auto; }
+  .tl-board-location { min-height: 132px; }
+  .tl-felt { padding: 4px; overflow: visible; }
+  .tl-character-portrait { width: min(70px, 100%) !important; height: 98px !important; }
+  .tl-character { width: 70px; }
+  .tl-laid-card { min-width: 29px; max-width: 36px; }
+  .tl-hand-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; }
+  .tl-hand-row > :first-child { grid-row: 2; }
+  .tl-hand-row > :last-child { grid-row: 2; }
+  .tl-hand-scroll { grid-row: 1; grid-column: 1 / -1; padding-top: 4px; }
+  .tl-hand-scroll [data-hand-drop-zone] { height: 96px; }
+  .tl-hand-scroll [data-hand-idx] { width: 58px; height: 81px; border-radius: 5px; }
+  .tl-hand-scroll [data-hand-idx]:hover,
+  .tl-hand-scroll [data-hand-idx][data-selected=true] { transform: none; }
+}

@@ -46,7 +46,7 @@ export interface HandAreaProps {
   };
   hasPendingAbilitiesForPhase: boolean;
   hasMandatoryPendingAbilities: boolean;
-  onPreviewCard: (cardTemplateId: string) => void;
+  onPreviewCard: (cardTemplateId: string, deckId?: string) => void;
   onRecallCard: (playedCardId: string) => void;
 }
 
@@ -70,6 +70,7 @@ export function parseHandDropTargetId(
 export function getAdvanceButtonState(args: {
   isMyPlanPhase: boolean;
   isReady: boolean;
+  hasCompletedPlan?: boolean;
   isManualPhase: boolean;
   isMastermind: boolean;
   isLeader: boolean;
@@ -87,6 +88,7 @@ export function getAdvanceButtonState(args: {
   const {
     isMyPlanPhase,
     isReady,
+    hasCompletedPlan,
     isManualPhase,
     isMastermind,
     isLeader,
@@ -99,11 +101,8 @@ export function getAdvanceButtonState(args: {
   } = args;
 
   if (isMyPlanPhase) {
-    return {
-      canAdvance: !isReady,
-      action: 'advancePhase',
-      theme: !isReady ? 'plan-ready' : 'disabled',
-    };
+    const canAdvance = !!hasCompletedPlan && !isReady && !hasBlockingRuntimeInteraction;
+    return { canAdvance, action: 'advancePhase', theme: canAdvance ? 'plan-ready' : 'disabled' };
   }
 
   if (phase === 'goodwill_window' && isLeader && !isMastermind) {
@@ -161,7 +160,7 @@ type HandCardButtonProps = {
   isDragging: boolean;
   playerID: string | null;
   onSelectToggle: () => void;
-  onPreviewCard: (cardTemplateId: string) => void;
+  onPreviewCard: (cardTemplateId: string, deckId?: string) => void;
 };
 
 const HandCardButton: React.FC<HandCardButtonProps> = ({
@@ -225,6 +224,7 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
         <button
           ref={setNodeRef}
           data-hand-idx={idx}
+          data-selected={isSelected ? "true" : undefined}
           type="button"
           {...attributes}
           {...mergedListeners}
@@ -235,7 +235,7 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
           onClick={handleClick}
           onContextMenu={(event) => {
             event.preventDefault();
-            onPreviewCard(cardTemplateId);
+            onPreviewCard(cardTemplateId, playerID ?? undefined);
           }}
           className={cn(
             'relative group w-[75px] h-[115px] 2xl:w-[105px] 2xl:h-[160px] rounded-xl overflow-hidden transition-all duration-300 flex flex-col items-center shadow-2xl border bg-obsidian-900',
@@ -334,6 +334,7 @@ export const HandArea: React.FC<HandAreaProps> = ({
   const advanceButtonState = getAdvanceButtonState({
     isMyPlanPhase,
     isReady,
+    hasCompletedPlan: maxCards > 0 && myPlayedCount >= maxCards,
     isManualPhase,
     isMastermind,
     isLeader,
@@ -347,10 +348,10 @@ export const HandArea: React.FC<HandAreaProps> = ({
   const canAdvance = advanceButtonState.canAdvance;
 
   return (
-    <footer className="bg-obsidian-950/90 border-t border-white/10 p-2 lg:p-4 2xl:p-6 backdrop-blur-2xl relative z-50 shadow-[0_-10px_50px_rgba(0,0,0,0.6)]">
+    <footer className="tl-hand-area bg-obsidian-950/90 border-t border-white/10 p-2 lg:p-4 2xl:p-6 backdrop-blur-2xl relative z-50 shadow-[0_-10px_50px_rgba(0,0,0,0.6)]">
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-loop-500/30 to-transparent"></div>
 
-      <div className="w-full max-w-[1400px] mx-auto flex items-end justify-between relative z-10 gap-6">
+      <div className="tl-hand-row w-full max-w-[1400px] mx-auto flex items-end justify-between relative z-10 gap-6">
 
         {/* ── LEFT ZONE: Recall + Identity ── */}
         <div className="flex items-end justify-start gap-3 min-w-0 shrink-0">
@@ -391,7 +392,7 @@ export const HandArea: React.FC<HandAreaProps> = ({
         </div>
 
         {/* ── CENTER ZONE: Hand Cards ── */}
-        <div className="flex-1 flex flex-col items-center justify-end gap-1 pb-1">
+        <div className="tl-hand-scroll flex-1 flex flex-col items-center justify-end gap-1 pb-1">
           {decks.length > 1 && (
             <div className="flex gap-2" aria-label="主角牌组">
               {decks.map(deckId => (
@@ -472,6 +473,7 @@ export const HandArea: React.FC<HandAreaProps> = ({
 
             {isManualPhase && (canAdvance || isMyPlanPhase) && (
               <button
+                disabled={!canAdvance}
                 onClick={() => {
                   if (!canAdvance) return;
                   if (advanceButtonState.action === 'finishAbilities') {

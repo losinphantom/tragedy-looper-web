@@ -29,98 +29,30 @@ describe('ResolutionOverlay', () => {
     mockUseAnimation.mockReset();
   });
 
-  it('renders action-card settlement as a centered blocking modal', () => {
+  it.each(['resolve_effect', 'resolve_move'])('does not cover the shared table during %s', (type) => {
     mockUseAnimation.mockReturnValue({
       currentAnimation: {
-        id: 'resolve-1',
-        type: 'resolve_effect',
+        id: 'resolve', type,
         payload: {
-          targetType: 'character',
-          targetId: 'boy_student',
-          cardIds: ['card-1'],
-          cards: [
-            {
-              id: 'card-1',
-              cardTemplateId: 'mastermind_forbid_goodwill',
-              owner: 'mastermind',
-              targetType: 'character',
-              targetId: 'boy_student',
-              faceUp: true,
-              playedBySeat: '0',
-            },
-          ],
-          effects: [
-            { kind: 'forbidden', cardId: 'card-1', reason: '禁止移动：被能力封锁' },
-          ],
-        },
-      },
-      displayedG: {
-        v1: {
-          playedCards: [
-            {
-              id: 'card-1',
-              cardTemplateId: 'mastermind_forbid_goodwill',
-              owner: 'mastermind',
-              targetType: 'character',
-              targetId: 'boy_student',
-              faceUp: true,
-              playedBySeat: '0',
-            },
-          ],
+          targetType: 'character', targetId: 'boy_student', charId: 'boy_student',
+          from: 'hospital', to: 'school',
+          effects: [{ kind: 'forbidden', reason: '移动被阻止' }],
         },
       },
     });
-
-    const html = renderToStaticMarkup(<ResolutionOverlay />);
-
-    expect(html).toContain('data-resolution-overlay="sequence-modal"');
-    expect(html).toContain('男学生 受到限制效果');
-    expect(html).toContain('脚本家友好禁止');
-    expect(html).toContain('/assets/行动卡面/脚本家友好禁止.png');
-    expect(html).not.toContain('/assets/卡背/card_back_剧作家.png');
-    expect(html).not.toContain('行动卡结算');
-    expect(html).not.toContain('当前焦点');
+    expect(renderToStaticMarkup(<ResolutionOverlay />)).toBe('');
   });
 
-  it('shows resolve_move settlement copy in the sequence modal', () => {
+  it('keeps official incident announcements separate from action cards', () => {
     mockUseAnimation.mockReturnValue({
       currentAnimation: {
-        id: 'resolve-2',
-        type: 'resolve_move',
-        payload: {
-          targetKey: 'character:boy_student',
-          targetType: 'character',
-          targetId: 'boy_student',
-          charId: 'boy_student',
-          from: 'hospital',
-          to: 'school',
-          cardIds: ['card-2'],
-          cards: [
-            {
-              id: 'card-2',
-              cardTemplateId: 'mastermind_move_vertical',
-              owner: 'mastermind',
-              targetType: 'character',
-              targetId: 'boy_student',
-              faceUp: true,
-              playedBySeat: '0',
-            },
-          ],
-        },
-      },
-      displayedG: {
-        v1: {
-          playedCards: [],
-        },
+        id: 'incident',
+        type: 'incident_announce',
+        payload: { incidentName: '杀人事件', outcome: 'not_triggered', description: '杀人事件未发生。' },
       },
     });
-
     const html = renderToStaticMarkup(<ResolutionOverlay />);
-
-    expect(html).toContain('data-resolution-overlay="sequence-modal"');
-    expect(html).toContain('执行位移结果');
-    expect(html).toContain('男学生：医院 → 学校');
-    expect(html).toContain('脚本家移动上下');
-    expect(html).toContain('/assets/行动卡面/脚本家移动上下.png');
+    expect(html).toContain('data-resolution-overlay="announce-modal"');
+    expect(html).toContain('杀人事件');
   });
 });

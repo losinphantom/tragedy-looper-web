@@ -7,6 +7,7 @@ import { SERVER_URL } from './config';
 
 const TragedyClient = Client({
   game: TragedyLooper,
+  debug: false,
   board: TragedyBoard,
   numPlayers: 4,
   multiplayer: SocketIO({ server: SERVER_URL }),
