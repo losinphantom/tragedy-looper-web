@@ -1,5 +1,5 @@
 import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getGoodwillNinjaClaimChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, canPassWithMastermindNext, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
 import type { TragedyGameState } from '../game/game';
@@ -7,7 +7,7 @@ import { getCardImageUrl, getCardLabel } from './board/boardHelpers';
 import { ReferenceSheetModal } from './ReferenceSheetModal';
 import { ScriptSelectorScreen } from './ScriptSelectorScreen';
 import { LobbyWaitScreen } from './LobbyWaitScreen';
-import { PHASE_LABELS, getCharImageSrc, getCharLabel, CHARACTERS } from './board/boardHelpers';
+import { PHASE_LABELS, getCharImageSrc, getCharLabel, CHARACTERS, getPlaymatImage, PLAYMAT_LOCATION_IDS } from './board/boardHelpers';
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
@@ -24,6 +24,9 @@ import { MastermindConsole } from './board/MastermindConsole';
 import { FinalGuessOverlay } from './board/FinalGuessOverlay';
 import { buildResolutionSequenceModel } from './animations/resolutionSequenceModel';
 import type { TableOutcome } from './board/PlayedTableCards';
+
+import { getTableReviewDays } from './board/tableReview';
+import { TableReview } from './board/TableReview';
 
 type LeaderModeDialogStateInput = {
   phase: string;
@@ -86,6 +89,13 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const G = displayedG as TragedyGameState;
   const viewerSeatId = playerID ?? null;
   const isSpectator = viewerSeatId === null;
+
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const resolvingDay = ctx.phase === 'resolve_cards';
+  const reviewFacts = G.v1.timeline?.facts;
+  const reviewDays = useMemo(() => getTableReviewDays(reviewFacts ?? [], resolvingDay ? {
+    loop: _realG.loopIndex, day: _realG.day,
+  } : undefined), [reviewFacts, resolvingDay, _realG.loopIndex, _realG.day]);
 
   const [cultistChoices, setCultistChoices] = useState<string[]>([]);
   const [selectedHandCard, setSelectedHandCard] = useState<number | null>(null);
@@ -509,6 +519,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
               );
             })}
           </div>
+          {reviewDays.length > 0 && <button type="button" className="tl-review-open" onClick={() => setReviewOpen(true)}>翻牌记录</button>}
           {/* Mode indicator — clickable by mastermind */}
           <button
             onClick={() => { if (isMastermind) moves.updateSetting('autoResolve', !G.v1.settings.autoResolve); }}
@@ -538,12 +549,12 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       <div className="tl-table-content relative z-10">
         <main className="tl-felt" onClick={() => setFocusCharId(null)}>
           <div className="tl-four-locations">
-            {['hospital', 'shrine', 'city', 'school'].map((locId, idx) => (
+            {PLAYMAT_LOCATION_IDS.map((locId) => (
               <LocationPanel
                 key={locId}
                 locId={locId}
                 locNameCn={locId === 'hospital' ? '医院' : locId === 'shrine' ? '神社' : locId === 'city' ? '都市' : '学校'}
-                playmatImage={`/assets/牌垫/playmat_s1_p0${idx + 1}_i00${idx + 1}.png`}
+                playmatImage={getPlaymatImage(locId)!}
                 characters={G.v1.characters}
                 locationIntrigue={G.v1.locations[locId]?.tokens?.intrigue || 0}
                 playedCards={G.v1.playedCards}
@@ -735,6 +746,8 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         onPreviewCard={(cardId, deckId) => setPreviewCard({ cardId, deckId })}
         onRecallCard={(playedCardId) => moves.recallCard(playedCardId)}
       />
+
+      {reviewOpen && <TableReview days={reviewDays} onClose={() => setReviewOpen(false)} />}
 
       {/* Character Preview Overlay */}
       {selectedCharId && (

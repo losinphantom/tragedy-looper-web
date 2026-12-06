@@ -34,6 +34,13 @@ export const LOCATION_LABELS_MAP: Record<string, string> = {
   school: '学校',
 };
 
+export const PLAYMAT_LOCATION_IDS = ['hospital', 'shrine', 'city', 'school'] as const;
+
+export function getPlaymatImage(id: string): string | undefined {
+  const index = PLAYMAT_LOCATION_IDS.findIndex(location => location === id) + 1;
+  return index ? `/assets/牌垫/playmat_s1_p0${index}_i00${index}.png` : undefined;
+}
+
 export type TokenTypeOption = NonNullable<TargetSlot['eligibleTokenTypes']>[number];
 
 const TOKEN_TYPE_LABELS_MAP: Record<TokenTypeOption, string> = {
