@@ -6,6 +6,7 @@ import type { TargetSlot, TragedyGameState } from '../game';
 import { getToken } from '../utils/tokenHelpers';
 import { getEffectiveGoodwill } from '../utils/effectiveValues';
 import { getIncidentTriggerEmotionValue } from '../rules/ahrTokenSemantics';
+import { usesReversedEmotionRules } from '../rules/ahrWorldShift';
 import { getEffectiveRoleId } from '../rules/ahrEffectiveRoles';
 import { isPrintedLocationAllowed } from './movementRestrictions';
 
@@ -137,6 +138,12 @@ export function getIncidentTriggerValue(
   if (incidentId === 'light_of_hope') {
     // Rei Observer's Handbook Q15: A.I. needs four actual Goodwill counters.
     return culpritId === 'ai' ? getToken(culprit, 'goodwill') : getEffectiveGoodwill(culprit);
+  }
+
+  // The A.I.'s printed trait applies when counting Paranoia for its incident.
+  // Count each physical counter once, not its additional effective values.
+  if (culpritId === 'ai' && !usesReversedEmotionRules(G)) {
+    return Object.values(culprit.tokens).reduce((total, count) => total + count, 0);
   }
 
   let triggerValue = getIncidentTriggerEmotionValue(G, culprit);
