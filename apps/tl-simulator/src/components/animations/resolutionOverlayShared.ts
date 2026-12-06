@@ -12,6 +12,8 @@ const COUNTER_LABELS: Record<string, string> = {
   paranoia: '不安',
   goodwill: '友好',
   intrigue: '密谋',
+  hope: '希望',
+  despair: '绝望',
   ex: 'Ex',
 };
 

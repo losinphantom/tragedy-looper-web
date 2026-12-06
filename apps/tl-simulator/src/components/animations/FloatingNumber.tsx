@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-export type FloatingNumberType = 'paranoia' | 'goodwill' | 'intrigue' | 'ex' | 'death';
+export type FloatingNumberType = 'paranoia' | 'goodwill' | 'intrigue' | 'hope' | 'despair' | 'ex' | 'death';
 
 export interface FloatingNumberProps {
   id: string;
@@ -49,6 +49,12 @@ export const FloatingNumber: React.FC<FloatingNumberProps> = ({ id, value, type,
       break;
     case 'intrigue':
       colorClass = 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.9)]';
+      break;
+    case 'hope':
+      colorClass = 'text-cyan-200 drop-shadow-[0_0_8px_rgba(34,211,238,0.9)]';
+      break;
+    case 'despair':
+      colorClass = 'text-red-300 drop-shadow-[0_0_8px_rgba(248,113,113,0.9)]';
       break;
     case 'ex':
       colorClass = 'text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]';

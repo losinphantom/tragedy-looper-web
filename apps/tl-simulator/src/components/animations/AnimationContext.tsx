@@ -281,6 +281,7 @@ export const AnimationProvider: React.FC<{
                 unease: 'paranoia', unease_plus: 'paranoia', unease_minus: 'paranoia',
                 intrigue: 'intrigue', intrigue_plus: 'intrigue',
                 goodwill: 'goodwill', goodwill_plus: 'goodwill',
+                hope: 'hope', despair: 'despair',
               };
               setDisplayedG(curr => {
                 let next = curr;

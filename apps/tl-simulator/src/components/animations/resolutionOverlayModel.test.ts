@@ -39,6 +39,18 @@ describe('resolutionOverlayModel', () => {
     expect(model?.summary).toContain('友好+1');
   });
 
+  it.each([
+    ['hope', '希望+1', 1],
+    ['despair', '绝望+1', 1],
+    ['despair_minus', '绝望-1', -1],
+  ])('labels public %s deltas the same way as the board', (counter, summary, delta) => {
+    const model = buildResolutionOverlayModel({
+      type: 'resolve_effect',
+      payload: { targetType: 'character', targetId: 'doctor', effects: [{ kind: 'counter', counter, delta }] },
+    });
+    expect(model?.summary).toBe(summary);
+  });
+
   it('shows resolve_move as blocking overlay before board animation', () => {
     const model = buildResolutionOverlayModel({
       type: 'resolve_move',

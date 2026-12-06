@@ -50,6 +50,10 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
 }) => {
   const charDef = CHARACTERS[charId];
   const uneaseLimit = charDef?.uneaseLimit ?? '?';
+  const reiCounters = [
+    { type: 'hope', label: '希望', value: char.tokens?.hope ?? 0, tone: 'border-cyan-400/70 text-cyan-200' },
+    { type: 'despair', label: '绝望', value: char.tokens?.despair ?? 0, tone: 'border-red-400/70 text-red-200' },
+  ].filter(counter => counter.value > 0);
   const charPlayedCards = playedCards.filter(c => c.targetType === 'character' && c.targetId === charId);
   const { setNodeRef, isOver } = useDroppable({
     id: `character:${charId}`,
@@ -82,6 +86,10 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       }
       if ((char.tokens.intrigue ?? 0) !== (prevTokensRef.current.intrigue ?? 0)) {
         addFloat('intrigue', (char.tokens.intrigue ?? 0) - (prevTokensRef.current.intrigue ?? 0));
+      }
+      for (const type of ['hope', 'despair'] as const) {
+        const delta = (char.tokens[type] ?? 0) - (prevTokensRef.current[type] ?? 0);
+        if (delta) addFloat(type, delta);
       }
     }
     if ((char.exCardCount ?? 0) !== (prevExRef.current ?? 0) && typeof prevExRef.current !== 'undefined') {
@@ -225,6 +233,21 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
               )}
             </div>
           ) : null}
+        </div>
+      )}
+
+      {reiCounters.length > 0 && (
+        <div className="absolute top-1 right-1 z-40 flex flex-col items-end gap-1 pointer-events-none">
+          {reiCounters.map(({ type, label, value, tone }) => (
+            <span
+              key={type}
+              className={cn('rounded border bg-slate-950 px-1.5 font-black leading-tight whitespace-nowrap tabular-nums', tone)}
+              style={{ fontSize: Math.max(12, tokenFs) }}
+              data-counter-token={type}
+            >
+              {`${label} ${value}`}
+            </span>
+          ))}
         </div>
       )}
 

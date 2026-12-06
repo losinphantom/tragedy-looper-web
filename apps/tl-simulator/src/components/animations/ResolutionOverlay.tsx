@@ -157,6 +157,7 @@ export const ResolutionOverlay: React.FC = () => {
     paranoia: 'paranoia', unease: 'paranoia', unease_plus: 'paranoia', unease_minus: 'paranoia',
     goodwill: 'goodwill', goodwill_plus: 'goodwill',
     intrigue: 'intrigue', intrigue_plus: 'intrigue',
+    hope: 'hope', despair: 'despair',
     ex: 'ex',
   };
   if (Array.isArray(currentAnimation.payload?.effects)) {
