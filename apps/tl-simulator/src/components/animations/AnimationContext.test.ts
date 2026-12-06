@@ -6,7 +6,7 @@ import {
 } from '@tragedy/game-logic';
 
 import {
-  RESOLVE_FLIP_ALL_DURATION_MS,
+  revealSettlementCards,
   attachOverlayCardsToPayload,
   buildAnimationFeedFromGameState,
   getOverlayCardsFromPayload,
@@ -181,8 +181,20 @@ describe('animation event responsibilities', () => {
     ]);
   });
 
-  it('keeps the initial resolve flip stage at three seconds before settlement overlays', () => {
-    expect(RESOLVE_FLIP_ALL_DURATION_MS).toBe(3000);
+  it('reveals only the cards listed by the public settlement frame', () => {
+    const playedCard = (id: string) => ({
+      id,
+      cardTemplateId: 'hidden',
+      owner: 'mastermind' as const,
+      targetType: 'character' as const,
+      targetId: 'girl_student',
+      faceUp: false,
+      playedBySeat: '0',
+    });
+    const planned = [playedCard('shown'), playedCard('unlisted')];
+    const faces = planned.map(card => ({ ...card, cardTemplateId: 'mastermind_intrigue_plus_1', faceUp: true }));
+    expect(revealSettlementCards(planned, ['shown'], faces)).toEqual([faces[0], planned[1]]);
+    expect(planned.every(card => !card.faceUp && card.cardTemplateId === 'hidden')).toBe(true);
   });
 
   it('hydrates resolve_effect payloads from the prior reveal event when the event bus already knows the card face', () => {

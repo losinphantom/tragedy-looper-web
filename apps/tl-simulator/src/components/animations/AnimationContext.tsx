@@ -107,7 +107,20 @@ interface AnimationContextValue {
 
 const AnimationContext = createContext<AnimationContextValue | null>(null);
 
-export const RESOLVE_FLIP_ALL_DURATION_MS = 3000;
+// A short look at the revealed board before playing the first target outcome.
+const REVEALED_BOARD_DWELL_MS = 500;
+
+export function revealSettlementCards(
+  playedCards: OverlayPlayedCard[],
+  cardIds: readonly string[],
+  faces: readonly OverlayPlayedCard[],
+): OverlayPlayedCard[] {
+  const listed = new Set(cardIds);
+  const faceById = new Map(faces.map(card => [card.id, card]));
+  return playedCards.map(card => listed.has(card.id)
+    ? { ...card, ...faceById.get(card.id), faceUp: true }
+    : card);
+}
 
 export function shouldSeedDisplayedSnapshotFromPreviousState(args: {
   isAnimating: boolean;
@@ -149,6 +162,7 @@ export const AnimationProvider: React.FC<{
 
   useEffect(() => {
     if (!currentAnimation) return;
+    currentAnimation.onStart?.();
     const timer = setTimeout(() => {
       currentAnimation.onComplete?.();
       // Remove just the completed head from the latest list. New entries may
@@ -229,35 +243,29 @@ export const AnimationProvider: React.FC<{
         }
         // ── 全局翻牌 ──
         else if (e.type === 'resolve_flip_all') {
+          const cardIds = (e.payload.cardIds || []) as string[];
+          const cards = (e.payload.cards || []) as OverlayPlayedCard[];
+          // Cache public faces when ingesting the event, before building the
+          // associated outcomes that may arrive in the same server update.
+          revealedCardsByTargetRef.current.clear();
+          for (const card of cards) {
+            const targetKey = `${card.targetType}:${card.targetId}`;
+            const grouped = revealedCardsByTargetRef.current.get(targetKey) ?? [];
+            revealedCardsByTargetRef.current.set(targetKey, [...grouped, card]);
+          }
           pushAnimation({
             type: 'resolve_flip_all',
-            durationMs: RESOLVE_FLIP_ALL_DURATION_MS,
+            durationMs: REVEALED_BOARD_DWELL_MS,
             payload: e.payload,
-            onComplete: () => {
-              // 翻开所有已打出的牌
-              const cardIds = new Set((e.payload.cardIds || []) as string[]);
-              const revealedCards = new Map(
-                ((e.payload.cards || []) as Array<TragedyGameState['v1']['playedCards'][number]>)
-                  .map((card) => [card.id, card]),
-              );
-              // 为后续 resolve_effect/move 缓存卡面数据（按目标分组）
-              for (const card of (e.payload.cards || []) as Array<TragedyGameState['v1']['playedCards'][number]>) {
-                const targetKey = `${card.targetType}:${card.targetId}`;
-                if (!revealedCardsByTargetRef.current.has(targetKey)) {
-                  revealedCardsByTargetRef.current.set(targetKey, []);
-                }
-                revealedCardsByTargetRef.current.get(targetKey)!.push(card);
-              }
+            onStart: () => {
               setDisplayedG(curr => ({
                 ...curr,
                 v1: {
                   ...curr.v1,
-                  playedCards: curr.v1.playedCards.map(c =>
-                    cardIds.has(c.id) ? { ...c, ...(revealedCards.get(c.id) || {}), faceUp: true } : c
-                  )
-                }
+                  playedCards: revealSettlementCards(curr.v1.playedCards, cardIds, cards),
+                },
               }));
-            }
+            },
           });
         }
         // ── 逐目标结算弹窗 ──
@@ -312,14 +320,13 @@ export const AnimationProvider: React.FC<{
         }
         // ── 全局收牌 ──
         else if (e.type === 'resolve_dismiss_all') {
+          revealedCardsByTargetRef.current.clear();
           pushAnimation({
             type: 'resolve_dismiss_all',
-            durationMs: 1000,
+            durationMs: 0,
             payload: e.payload,
             onComplete: () => {
-              // 移除所有已结算的 playedCards
               const cardIds = new Set((e.payload.cardIds || []) as string[]);
-              revealedCardsByTargetRef.current.clear();
               setDisplayedG(curr => ({
                 ...curr,
                 v1: {

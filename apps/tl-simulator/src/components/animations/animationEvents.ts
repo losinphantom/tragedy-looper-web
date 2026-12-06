@@ -16,6 +16,7 @@ export interface AnimationEvent {
   type: AnimationEventType;
   durationMs: number;
   payload: any;
+  onStart?: () => void;
   onComplete?: () => void;
 }
 
