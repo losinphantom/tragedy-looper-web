@@ -87,6 +87,19 @@ function openIncident({
   return { director, player, state, resume, close: () => { director.stop(); player.stop(); reconnect.stop(); } };
 }
 
+function expectNightAfterRuling(room: ReturnType<typeof openIncident>) {
+  const state = room.state();
+  expect(state.ctx.phase).toBe('day_end');
+  expect(state.G.v1.pendingInteractions).toEqual([]);
+  expect(state.G.v1.incidentCulprits).toEqual({});
+  expect(room.director.getState()!.G.v1.pendingIncidents).toEqual([]);
+  expect(state.log.some(entry => entry.action.payload.type === 'confirmIncidentsComplete')).toBe(false);
+  const reconnected = room.resume();
+  expect(reconnected.ctx.phase).toBe('day_end');
+  expect(reconnected.G).toEqual(state.G);
+  expect(reconnected.log).toEqual(state.log);
+}
+
 function expectAutomaticOutcome(room: ReturnType<typeof openIncident>, occurred: boolean) {
   const state = room.state();
   const facts = state.G.v1.timeline.facts.filter(fact => fact.type === 'incident_resolved');
@@ -167,6 +180,7 @@ it('leaves manual Hospital Incident settlement alone', () => {
     expect(room.state().G.v1.characters.patient.alive).toBe(true);
     room.director.moves.resolveIncident('2_hospital_incident', true);
     expect(room.state().G.v1.characters.patient.alive).toBe(false);
+    expect(room.state().ctx.phase).toBe('incidents');
   } finally { room.close(); }
 });
 
@@ -208,6 +222,8 @@ it('keeps the same wait at the lowest printed limit and requires distinct target
     misses.director.moves.resolveIncident(id, false);
     expect(misses.state().G.v1.loopState.triggeredIncidents).toEqual([]);
     expect(misses.state().G.v1.characters.patient.tokens.paranoia).toBe(0);
+    expectNightAfterRuling(misses);
+    expectNightAfterRuling(occurs);
   } finally { misses.close(); occurs.close(); }
 });
 
@@ -216,6 +232,7 @@ it('retains the manual Increasing Unease checkpoint below all limits', () => {
   try {
     expect(room.state().ctx.phase).toBe('incidents');
     room.director.moves.resolveIncident('2_increasing_unease', false);
+    expect(room.state().ctx.phase).toBe('incidents');
     room.director.moves.confirmIncidentsComplete();
     expect(room.state().ctx.phase).toBe('day_end');
   } finally { room.close(); }
@@ -275,6 +292,8 @@ it('keeps the same Faraway Murder wait when choosing between two regions, even i
     expect(occurs.state().G.v1.characters.office_worker.alive).toBe(false);
     misses.director.moves.resolveIncident(id, false);
     expect(misses.state().G.v1.characters.office_worker.alive).toBe(true);
+    expectNightAfterRuling(misses);
+    expectNightAfterRuling(occurs);
   } finally { misses.close(); occurs.close(); }
 });
 
@@ -285,5 +304,6 @@ it('leaves the sandbox Faraway Murder ruling manual with a single target', () =>
     expect(room.state().G.v1.characters.patient.alive).toBe(true);
     room.director.moves.resolveIncident('2_faraway_murder', true, { target: 'patient' });
     expect(room.state().G.v1.characters.patient.alive).toBe(false);
+    expect(room.state().ctx.phase).toBe('incidents');
   } finally { room.close(); }
 });

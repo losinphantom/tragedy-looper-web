@@ -3105,15 +3105,15 @@ const resolveIncident: Move<TragedyGameState> = (
   }
 
   if (!hasPendingIncidentResolutionInteractions(G)) {
+    // These rulings can require a real choice. Once it has been made, both
+    // occurrence and non-occurrence follow the same route in auto mode.
+    const enterNight = G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps'
+      && (incident.incidentId === 'murder' || incident.incidentId === 'increasing_unease'
+        || incident.incidentId === 'faraway_murder')
+      && G.v1.scheduledIncidents.filter(item => item.day === G.day).length === 1
+      && G.v1.pendingInteractions.length === 0;
     clearPendingInteractions(G);
-    // A single First Steps Murder still needs a ruling (and possibly a victim).
-    // After that ruling, both occurrence and non-occurrence go straight to night.
-    // Manual mode and days with multiple incidents keep the confirmation step.
-    if (G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps'
-      && incident.incidentId === 'murder'
-      && G.v1.scheduledIncidents.filter(item => item.day === G.day).length === 1) {
-      events.endPhase();
-    }
+    if (enterNight) events.endPhase();
   }
 };
 
