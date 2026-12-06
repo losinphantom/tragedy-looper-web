@@ -2227,6 +2227,10 @@ const confirmAbility: Move<TragedyGameState> = (
       const current = new Map(collectModulePendingGoodwillAbilities({ G }).map(choice => [choice.id, choice]));
       G.v1.pendingAbilities = G.v1.pendingAbilities.flatMap(pending => {
         if (!isAhrMastermindGoodwillChoice(pending.ruleId)) return [pending];
+        // Two permissions can offer the same printed ability in this window,
+        // but its first resolution consumes both offers, not the Leader's turn.
+        if (isAhrMastermindGoodwillChoice(ability.ruleId)
+          && pending.characterId === ability.characterId && pending.abilityId === ability.abilityId) return [];
         const refreshed = current.get(pending.id);
         return refreshed ? [{ ...pending, targetSlots: refreshed.targetSlots }] : [];
       });

@@ -181,3 +181,35 @@ describe.each([false, true])('Rei Puppeted Goodwill: Dark World = %s', dark => {
     } finally { match.stop(); }
   });
 });
+
+describe.each([false, true])('Rei overlapping Doctor permissions: Dark World = %s', dark => {
+  it.each([false, true])('resolves just one Mastermind use (printed first = %s)', printedFirst => {
+    const match = openMatch(dark, 'marionette', false);
+    try {
+      const choices = match.doctorChoices();
+      const printed = choices.find(a => a.ruleId === 'ahr_mastermind_goodwill_ability')!;
+      const puppeted = choices.find(a => a.ruleId === 'ahr_puppetized_goodwill_ability')!;
+      expect(printed).toBeDefined();
+      expect(puppeted).toBeDefined();
+      const [first, alternate] = printedFirst ? [printed, puppeted] : [puppeted, printed];
+
+      match.director.moves.confirmAbility(first.id, { target: 'doctor', mode: 'place' });
+      expect(match.doctorChoices()).toEqual(choices);
+      match.director.moves.confirmAbility(first.id, { target: 'patient', mode: 'place' });
+      const afterFirst = match.publicState();
+      expect(afterFirst.G.v1.characters.patient.tokens.paranoia).toBe(1);
+
+      match.director.moves.confirmAbility(alternate.id, { target: 'patient', mode: 'place' });
+      expect(match.publicState()._stateID).toBe(afterFirst._stateID);
+      expect(match.publicState().G).toEqual(afterFirst.G);
+      expect(match.publicState().log).toEqual(afterFirst.log);
+      expect(match.doctorChoices()).toEqual([]);
+      expect(match.master().G.v1.pendingInteractions).not.toContainEqual(expect.objectContaining({ sourceId: alternate.id }));
+
+      match.director.moves.advancePhase();
+      expect(match.master().ctx.phase).toBe('goodwill_window');
+      expect(match.publicState().G.v1.goodwillInteraction.eligibleAbilities.some(a => a.abilityId === 'doctor_gw2'))
+        .toBe(printedFirst);
+    } finally { match.stop(); }
+  });
+});
