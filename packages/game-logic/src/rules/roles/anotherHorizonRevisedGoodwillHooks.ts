@@ -1,6 +1,4 @@
-import { triggerImmediateLoss } from '../../lossConditions';
 import { addToken, getToken } from '../../utils/tokenHelpers';
-import { recordDeathSnapshots } from '../deathSnapshots';
 import { getEffectiveRoleId } from '../ahrEffectiveRoles';
 import { markWorldShiftThisDay } from '../ahrWorldShift';
 import { killCharacter } from '../shared/killCharacter';
@@ -15,42 +13,6 @@ function markLoopUsageFlag(key: string, hook: Parameters<ModuleGoodwillResolutio
     usedToday: true,
     usedThisLoop: true,
   };
-}
-
-function hasImmortalityRole(hook: Parameters<ModuleGoodwillResolutionHook>[0], charId: string): boolean {
-  const roleId = getEffectiveRoleId(hook.G, charId);
-  return roleId === 'time_traveler'
-    || roleId === 'detective'
-    || roleId === 'ai'
-    || roleId === 'black_cat'
-    || roleId === 'illusion'
-    || roleId === 'vampire';
-}
-
-function killCharacterFromGoodwill(
-  hook: Parameters<ModuleGoodwillResolutionHook>[0],
-  charId: string,
-  sourceRuleLabel: string,
-): void {
-  const character = hook.G.v1.characters[charId];
-  if (!character || !character.alive) return;
-  if (hasImmortalityRole(hook, charId)) {
-    hook.G.fullLog.push(`[友好能力] ${sourceRuleLabel} ${hook.charId} 对 ${charId} 的击杀被不死特性免疫`);
-    return;
-  }
-
-  recordDeathSnapshots(hook.G, charId);
-  character.alive = false;
-  const effectiveRoleId = getEffectiveRoleId(hook.G, charId);
-  if (effectiveRoleId === 'magician') {
-    addToken(character, 'paranoia', -getToken(character, 'paranoia'));
-    hook.G.fullLog.push(`[友好能力] 魔术师 ${charId} 死亡时移除了所有不安`);
-  }
-  if (effectiveRoleId === 'key_person') {
-    triggerImmediateLoss(hook.G, `关键人物 ${charId} 死亡`);
-  }
-  hook.G.publicLog.push(`💀 ${charId} 死亡`);
-  hook.G.fullLog.push(`[友好能力] ${sourceRuleLabel} ${hook.charId} 使 ${charId} 死亡`);
 }
 
 const applyAlicePostGoodwill: ModuleGoodwillResolutionHook = hook => {
@@ -93,7 +55,8 @@ const applyLullabyPostGoodwill: ModuleGoodwillResolutionHook = hook => {
   if (getEffectiveRoleId(hook.G, hook.charId) !== 'lullaby') return;
 
   for (const targetId of hook.targetedCharacterIds || []) {
-    killCharacterFromGoodwill(hook, targetId, '童谣');
+    const died = killCharacter({ G: hook.G, timing: 'goodwill_window', characterId: hook.charId }, targetId);
+    if (died) hook.G.fullLog.push(`[友好能力] 童谣 ${hook.charId} 使 ${targetId} 死亡`);
   }
 };
 
