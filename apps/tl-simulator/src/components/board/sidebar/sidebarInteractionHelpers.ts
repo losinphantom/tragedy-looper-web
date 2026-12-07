@@ -10,8 +10,6 @@ export type SidebarInteractionMoves = {
   chooseButterflyToken: (token: 'goodwill' | 'paranoia' | 'intrigue') => void;
 };
 
-export type SidebarTargetSelections = Record<string, Record<string, string>>;
-
 type SidebarTargetSlot = {
   slotId: string;
   label: string;
@@ -132,6 +130,16 @@ export function filterRelevantSidebarSlots(
     !slot.slotId.includes('::')
     || Array.from(selectedValues).some((value) => slot.slotId.startsWith(`${value}::`))
   ));
+}
+
+export function getGoodwillDeclarationTargets(
+  slots: SidebarTargetSlot[],
+  selections: Record<string, string>,
+): Record<string, string> | null {
+  const activeSlots = filterRelevantSidebarSlots(slots, selections);
+  if (activeSlots.some(slot => !buildSidebarSlotOptions(slot, selections)
+    .some(option => option.id === selections[slot.slotId]))) return null;
+  return Object.fromEntries(activeSlots.map(slot => [slot.slotId, selections[slot.slotId]]));
 }
 
 export function buildSidebarSelectionSummary(

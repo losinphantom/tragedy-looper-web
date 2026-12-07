@@ -8,7 +8,7 @@ import type {
 import { GoodwillInteractionPanel } from './GoodwillInteractionPanel';
 import { IncidentResolutionPanel } from './IncidentResolutionPanel';
 import { LoopResultResolutionPanel } from './LoopResultResolutionPanel';
-import type { SidebarInteractionMoves, SidebarTargetSelections } from './sidebarInteractionHelpers';
+import type { SidebarInteractionMoves } from './sidebarInteractionHelpers';
 
 type PublicInteractionPanelsProps = {
   isMastermind: boolean;
@@ -29,7 +29,6 @@ export const PublicInteractionPanels: React.FC<PublicInteractionPanelsProps> = (
   loopResultPanel,
   interactionMoves,
 }) => {
-  const [gwTargets, setGwTargets] = useState<SidebarTargetSelections>({});
   const [bfToken, setBfToken] = useState<'goodwill' | 'paranoia' | 'intrigue' | null>(null);
   const [loopResultReasonId, setLoopResultReasonId] = useState<string | null>(null);
   const [loopResultOutcomeId, setLoopResultOutcomeId] = useState<string | null>(null);
@@ -61,8 +60,6 @@ export const PublicInteractionPanels: React.FC<PublicInteractionPanelsProps> = (
         panel={goodwillPanel}
         isMastermind={isMastermind}
         isLeader={isLeader}
-        gwTargets={gwTargets}
-        setGwTargets={setGwTargets}
         interactionMoves={interactionMoves}
       />
       <LoopResultResolutionPanel

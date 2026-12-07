@@ -156,11 +156,13 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     pendingInteractions: G.v1.pendingInteractions || [],
     activeInteractionId: G.v1.activeInteractionId || null,
   });
-  // Incident choices must not inherit the pending interactions in an animation's old board snapshot.
-  const liveIncidentPanel = useMemo(() => getBoardInteractionState(ctx.phase || '', {
+  // Sidebar choices use the current seat projection, not the animated board snapshot.
+  const liveInteractionState = useMemo(() => getBoardInteractionState(ctx.phase || '', {
     pendingInteractions: _realG.v1.pendingInteractions || [],
     activeInteractionId: _realG.v1.activeInteractionId || null,
-  }).incidentPanel, [ctx.phase, _realG.v1.pendingInteractions, _realG.v1.activeInteractionId]);
+  }), [ctx.phase, _realG.v1.pendingInteractions, _realG.v1.activeInteractionId]);
+  const liveGoodwillPanel = liveInteractionState.goodwillPanel;
+  const isLiveLeader = viewerSeatId != null && viewerSeatId === _realG.v1.leader;
   const isManualPhase = interactionState.isManualPhase;
   const hasBlockingRuntimeInteraction = (G.v1.pendingInteractions || []).some(
     (interaction) => interaction.blocking && interaction.kind !== 'time_spiral_discussion',
@@ -601,7 +603,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           isMastermind={isMastermind}
-          isLeader={playerID === G.v1.leader}
+          isLeader={isLiveLeader}
           leaderMode={G.v1.settings?.leaderMode || false}
           currentTurnSeatId={currentTurnSeatId}
           viewerSeatId={viewerSeatId}
@@ -614,16 +616,16 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
             finishAbilities: moves.finishAbilities,
           }}
           goodwillPanel={{
-            ...interactionState.goodwillPanel,
+            ...liveGoodwillPanel,
             informerAnswers: isMastermind
-                && interactionState.goodwillPanel.currentDeclaration?.abilityId === 'informant_gw5'
-              ? getInformerAnswerChoices(_realG, interactionState.goodwillPanel.currentDeclaration.selectedTargets?.rule)
+                && liveGoodwillPanel.currentDeclaration?.abilityId === 'informant_gw5'
+              ? getInformerAnswerChoices(_realG, liveGoodwillPanel.currentDeclaration.selectedTargets?.rule)
               : undefined,
-            roleClaims: isMastermind && interactionState.goodwillPanel.currentDeclaration
-              ? getGoodwillNinjaClaimChoices(_realG, interactionState.goodwillPanel.currentDeclaration)
+            roleClaims: isMastermind && liveGoodwillPanel.currentDeclaration
+              ? getGoodwillNinjaClaimChoices(_realG, liveGoodwillPanel.currentDeclaration)
               : undefined,
           }}
-          incidentPanel={lightOfHope ? { visible: false, entries: [] } : liveIncidentPanel}
+          incidentPanel={lightOfHope ? { visible: false, entries: [] } : liveInteractionState.incidentPanel}
           butterflyPanel={interactionState.butterflyChoicePanel}
           loopResultPanel={interactionState.loopResultPanel}
           interactionMoves={{
@@ -732,8 +734,8 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         leaderMode={G.v1.settings?.leaderMode || false}
         leaderTurnOrder={G.v1.leaderTurnOrder || []}
         leaderTurnIndex={G.v1.leaderTurnIndex || 0}
-        isLeader={viewerSeatId === G.v1.leader}
-        goodwillInteractionPhase={interactionState.goodwillPanel.phase}
+        isLeader={isLiveLeader}
+        goodwillInteractionPhase={liveGoodwillPanel.phase}
         hasLoopResultPanel={interactionState.loopResultPanel.visible}
         hasBlockingRuntimeInteraction={hasBlockingRuntimeInteraction || !!frame
           || currentAnimation?.type === 'resolve_flip_all' || currentAnimation?.type === 'char_move'}

@@ -6,24 +6,83 @@ import {
   buildSidebarSlotOptions,
   filterRelevantSidebarSlots,
   type SidebarInteractionMoves,
-  type SidebarTargetSelections,
+  getGoodwillDeclarationTargets,
 } from './sidebarInteractionHelpers';
 
 type GoodwillInteractionPanelProps = {
   panel: GoodwillPanelViewModel;
   isMastermind: boolean;
   isLeader: boolean;
-  gwTargets: SidebarTargetSelections;
-  setGwTargets: React.Dispatch<React.SetStateAction<SidebarTargetSelections>>;
   interactionMoves: SidebarInteractionMoves;
 };
+
+function GoodwillChoiceRow({ ability, declareAbility }: {
+  ability: GoodwillPanelViewModel['eligibleAbilities'][number];
+  declareAbility: SidebarInteractionMoves['declareAbility'];
+}) {
+  // An ability can recur tomorrow; this draft belongs only to the live Leader choice.
+  const [selections, setSelections] = React.useState<Record<string, string>>({});
+  const slots = ability.targetSlots || [];
+  const activeSlots = filterRelevantSidebarSlots(slots, selections);
+  const targets = getGoodwillDeclarationTargets(slots, selections);
+  const summary = buildSidebarSelectionSummary(slots, selections);
+
+  return (
+    <div className="rounded-lg border border-pink-800/30 bg-obsidian-900/60 px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <span className="text-[12px] font-bold text-white">{getCharLabel(ability.characterId)}</span>
+          <div className="mt-0.5 text-[10px] leading-4 text-slate-400">{ability.label}</div>
+        </div>
+        <button
+          onClick={() => targets && declareAbility(ability.characterId, ability.abilityId, targets)}
+          disabled={targets === null}
+          className="shrink-0 rounded-lg border border-pink-500/50 bg-pink-700 px-3 py-1.5 text-[10px] font-black text-white transition-all hover:bg-pink-600 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          使用
+        </button>
+      </div>
+      {activeSlots.map((slot) => (
+        <div key={slot.slotId} className="mt-1.5">
+          <div className="mb-1 text-[9px] font-bold text-pink-300/70">{slot.label}</div>
+          <div className="flex flex-wrap gap-1">
+            {buildSidebarSlotOptions(slot, selections).map((option) => (
+              <button
+                key={option.id}
+                aria-pressed={selections[slot.slotId] === option.id}
+                onClick={() => setSelections(previous => ({ ...previous, [slot.slotId]: option.id }))}
+                className={`rounded border px-2 py-0.5 text-[10px] font-bold transition-all ${
+                  selections[slot.slotId] === option.id
+                    ? 'border-pink-500 bg-pink-700 text-white'
+                    : 'border-slate-600/50 bg-obsidian-700 text-slate-400 hover:bg-obsidian-600'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {summary.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {summary.map((entry) => (
+            <div
+              key={entry.id}
+              className="rounded-full border border-pink-500/20 bg-pink-950/40 px-2 py-0.5 text-[9px] text-pink-200"
+            >
+              {entry.label}：{entry.value}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const GoodwillInteractionPanel: React.FC<GoodwillInteractionPanelProps> = ({
   panel,
   isMastermind,
   isLeader,
-  gwTargets,
-  setGwTargets,
   interactionMoves,
 }) => {
   if (!panel.visible || panel.phase === 'idle' || panel.phase === 'done') {
@@ -59,13 +118,6 @@ export const GoodwillInteractionPanel: React.FC<GoodwillInteractionPanelProps> =
     declarationAbility?.targetSlots || [],
     panel.currentDeclaration?.selectedTargets,
   );
-  const gwKey = (characterId: string, abilityId: string) => `${characterId}_${abilityId}`;
-  const canUse = (ability: GoodwillPanelViewModel['eligibleAbilities'][number]) => {
-    const key = gwKey(ability.characterId, ability.abilityId);
-    return filterRelevantSidebarSlots(ability.targetSlots || [], gwTargets[key]).every(
-      (slot) => !!gwTargets[key]?.[slot.slotId],
-    );
-  };
   const observerCharacterId = panel.observerCharacterId ?? panel.currentDeclaration?.characterId;
   const observerAbilityId = panel.observerAbilityId ?? panel.currentDeclaration?.abilityId;
   const observerSelectedTargets = panel.observerSelectedTargets || panel.currentDeclaration?.selectedTargets;
@@ -90,64 +142,15 @@ export const GoodwillInteractionPanel: React.FC<GoodwillInteractionPanelProps> =
         </span>
       </div>
 
-      {((isLeader && !isMastermind && panel.phase === 'leader_choosing') || (isMastermind && isLeader && panel.phase === 'leader_choosing')) && (
+      {isLeader && panel.phase === 'leader_choosing' && (
         <div className="space-y-2">
-          {panel.eligibleAbilities.filter((ability) => !ability.used).map((ability) => {
-            const key = gwKey(ability.characterId, ability.abilityId);
-            const summary = buildSidebarSelectionSummary(ability.targetSlots || [], gwTargets[key]);
-            return (
-              <div key={key} className="rounded-lg border border-pink-800/30 bg-obsidian-900/60 px-3 py-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[12px] font-bold text-white">{getCharLabel(ability.characterId)}</span>
-                    <div className="mt-0.5 text-[10px] leading-4 text-slate-400">{ability.label}</div>
-                  </div>
-                  <button
-                    onClick={() => interactionMoves.declareAbility(ability.characterId, ability.abilityId, gwTargets[key] || {})}
-                    disabled={!canUse(ability)}
-                    className="shrink-0 rounded-lg border border-pink-500/50 bg-pink-700 px-3 py-1.5 text-[10px] font-black text-white transition-all hover:bg-pink-600 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    使用
-                  </button>
-                </div>
-                {filterRelevantSidebarSlots(ability.targetSlots || [], gwTargets[key]).map((slot) => (
-                  <div key={`${key}:${slot.slotId}`} className="mt-1.5">
-                    <div className="mb-1 text-[9px] font-bold text-pink-300/70">{slot.label}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {buildSidebarSlotOptions(slot).map((option) => (
-                        <button
-                          key={option.id}
-                          onClick={() => setGwTargets((previous) => ({
-                            ...previous,
-                            [key]: { ...(previous[key] || {}), [slot.slotId]: option.id },
-                          }))}
-                          className={`rounded border px-2 py-0.5 text-[10px] font-bold transition-all ${
-                            gwTargets[key]?.[slot.slotId] === option.id
-                              ? 'border-pink-500 bg-pink-700 text-white'
-                              : 'border-slate-600/50 bg-obsidian-700 text-slate-400 hover:bg-obsidian-600'
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-                {summary.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {summary.map((entry) => (
-                      <div
-                        key={`${key}:${entry.id}:summary`}
-                        className="rounded-full border border-pink-500/20 bg-pink-950/40 px-2 py-0.5 text-[9px] text-pink-200"
-                      >
-                        {entry.label}：{entry.value}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {panel.eligibleAbilities.filter(ability => !ability.used).map(ability => (
+            <GoodwillChoiceRow
+              key={`${ability.characterId}:${ability.abilityId}`}
+              ability={ability}
+              declareAbility={interactionMoves.declareAbility}
+            />
+          ))}
         </div>
       )}
 
