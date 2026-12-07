@@ -23,6 +23,9 @@ const applyAlicePostGoodwill: ModuleGoodwillResolutionHook = hook => {
   const self = hook.G.v1.characters[hook.charId];
   if (!self || !self.alive) return;
 
+  // Rei FAQ Q20: this mandatory use is spent even with no eligible recipient.
+  markLoopUsageFlag(AHR_ALICE_GOODWILL_HOPE_USAGE_KEY, hook);
+
   const targets = Object.entries(hook.G.v1.characters)
     .filter(([id, character]) => id !== hook.charId && character.alive && character.locationId === self.locationId)
     .map(([id]) => id);
@@ -31,7 +34,6 @@ const applyAlicePostGoodwill: ModuleGoodwillResolutionHook = hook => {
   for (const targetId of targets) {
     addToken(hook.G.v1.characters[targetId], 'hope', 1);
   }
-  markLoopUsageFlag(AHR_ALICE_GOODWILL_HOPE_USAGE_KEY, hook);
   hook.G.fullLog.push(`[身份能力] 爱丽丝 ${hook.charId} 的友好能力结算后，为同区域其他角色各放置了 1 希望`);
 };
 
