@@ -160,6 +160,8 @@ type HandCardButtonProps = {
   isDragging: boolean;
   playerID: string | null;
   onSelectToggle: () => void;
+  onFocusCard: () => void;
+  isPreviewTarget: boolean;
   onPreviewCard: (cardTemplateId: string, deckId?: string) => void;
 };
 
@@ -171,6 +173,8 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
   isDragging,
   playerID,
   onSelectToggle,
+  onFocusCard,
+  isPreviewTarget,
   onPreviewCard,
 }) => {
   const { attributes, listeners, setNodeRef } = useDraggable({
@@ -206,12 +210,16 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
     pointerOriginRef.current = null;
   };
 
-  const handleClick = () => {
-    if (!isPlayPhase || suppressClickRef.current) {
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.detail > 0 && suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    onSelectToggle();
+    if (isPlayPhase) onSelectToggle();
+    else {
+      event.currentTarget.focus({ preventScroll: true });
+      onPreviewCard(cardTemplateId, playerID ?? undefined);
+    }
   };
   const mergedListeners = {
     ...listeners,
@@ -228,6 +236,12 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
           type="button"
           {...attributes}
           {...mergedListeners}
+          aria-disabled={undefined}
+          aria-roledescription={undefined}
+          aria-pressed={isPlayPhase ? isSelected : undefined}
+          aria-haspopup={isPlayPhase ? undefined : "dialog"}
+          onFocus={onFocusCard}
+          data-preview-target={isPreviewTarget || undefined}
           onPointerMove={handlePointerMove}
           onPointerUp={clearPointerState}
           onPointerCancel={clearPointerState}
@@ -247,7 +261,7 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
                 : '',
             isDragging ? 'opacity-25 scale-95' : '',
           )}
-          title="点击选中出牌 / 拖到角色或地点 / 悬停预览 / 右键查看大图"
+          title={isPlayPhase ? "选中出牌" : "查看牌面"}
         >
           <img
             src={getCardImageUrl(cardTemplateId, playerID || undefined)}
@@ -270,7 +284,7 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
             alt={getCardLabel(cardTemplateId)}
             className="h-[240px] w-[168px] rounded-xl object-cover"
           />
-          <div className="mt-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-slate-300">
+          <div className="mt-2 text-center text-sm font-bold text-slate-300">
             {getCardLabel(cardTemplateId)}
           </div>
           <Tooltip.Arrow className="fill-obsidian-950/95" />
@@ -293,14 +307,17 @@ export const HandArea: React.FC<HandAreaProps> = ({
   onPreviewCard,
   onRecallCard,
 }) => {
+  const [focusedCard, setFocusedCard] = React.useState<string>();
   const [browsedDeck, setBrowsedDeck] = React.useState<string | null>(null);
   const decks = [...new Set(handDeckIds)];
   const currentDeck = browsedDeck !== null && decks.includes(browsedDeck)
     ? browsedDeck : decks.find(deck => !spentDeckIds?.includes(deck)) ?? decks[0];
   const handEntries = myHand.flatMap((card, idx) => {
     const deckId = handDeckIds?.[idx];
-    return decks.length > 1 && deckId !== currentDeck ? [] : [{ card, idx, deckId }];
+    return decks.length > 1 && deckId !== currentDeck ? [] : [{ card, idx, deckId, key: `${deckId}_${card}_${idx}` }];
   });
+  const previewTarget = handEntries.find(entry => entry.idx === selectedHandCard)
+    ?? handEntries.find(entry => entry.key === focusedCard) ?? handEntries[0];
   const deckLabels: Record<string, string> = { '1': '橙色', '2': '绿色', '3': '蓝色' };
   const isSpectator = playerID == null;
 
@@ -393,38 +410,24 @@ export const HandArea: React.FC<HandAreaProps> = ({
 
         {/* ── CENTER ZONE: Hand Cards ── */}
         <div className="tl-hand-scroll flex-1 flex flex-col items-center justify-end gap-1 pb-1">
-          {decks.length > 1 && (
-            <div className="flex gap-2" aria-label="主角牌组">
-              {decks.map(deckId => (
-                <button
-                  key={deckId}
-                  type="button"
-                  aria-pressed={deckId === currentDeck}
-                  onClick={() => { setBrowsedDeck(deckId); setSelectedHandCard(null); }}
-                  className={cn('rounded border px-2 py-1 text-[10px]',
-                    deckId === currentDeck ? 'border-loop-400 text-white' : 'border-slate-700 text-slate-400')}
-                >
-                  {deckLabels[deckId]}{spentDeckIds?.includes(deckId) ? ' · 已出牌' : ''}
-                </button>
-              ))}
-            </div>
-          )}
           <Tooltip.Provider skipDelayDuration={80}>
             <div data-hand-drop-zone="true" className="flex gap-2 2xl:gap-3 items-end h-[120px] 2xl:h-[160px] relative">
               {myHand.length > 0 ? (
-                handEntries.map(({ card, idx, deckId }) => {
+                handEntries.map(({ card, idx, deckId, key }) => {
                   const isSelected = selectedHandCard === idx;
                   const isPlayPhase = effectiveCanPlayCards && (!deckId || !spentDeckIds?.includes(deckId));
                   return (
                     <HandCardButton
-                      key={`${deckId}_${card}_${idx}`}
+                      key={key}
                       idx={idx}
                       cardTemplateId={card}
                       isPlayPhase={isPlayPhase}
                       isSelected={isSelected}
                       isDragging={false}
                       playerID={deckId ?? playerID}
-                      onSelectToggle={() => setSelectedHandCard(isSelected ? null : idx)}
+                      onFocusCard={() => setFocusedCard(key)}
+                      isPreviewTarget={previewTarget?.key === key}
+                      onSelectToggle={() => { setFocusedCard(key); setSelectedHandCard(isSelected ? null : idx); }}
                       onPreviewCard={onPreviewCard}
                     />
                   );
@@ -436,6 +439,34 @@ export const HandArea: React.FC<HandAreaProps> = ({
               )}
             </div>
           </Tooltip.Provider>
+          <div className="tl-hand-tools">
+            {decks.length > 1 && (
+              <div className="flex gap-1" aria-label="主角牌组">
+                {decks.map(deckId => (
+                  <button
+                    key={deckId}
+                    type="button"
+                    aria-pressed={deckId === currentDeck}
+                    onClick={() => { setBrowsedDeck(deckId); setFocusedCard(undefined); setSelectedHandCard(null); }}
+                    className={cn('rounded border px-2 py-1 text-sm whitespace-nowrap',
+                      deckId === currentDeck ? 'border-loop-400 text-white' : 'border-slate-700 text-slate-400')}
+                    >
+                    {deckLabels[deckId]}{spentDeckIds?.includes(deckId) ? ' · 已出牌' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+            {previewTarget && (
+              <button type="button" className="tl-hand-inspect"
+                aria-label={`看牌：${getCardLabel(previewTarget.card)}`}
+                aria-haspopup="dialog"
+                onClick={event => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  onPreviewCard(previewTarget.card, previewTarget.deckId ?? playerID ?? undefined);
+                }}
+              >看牌</button>
+            )}
+          </div>
         </div>
 
         {/* ── RIGHT ZONE: Controls ── */}

@@ -147,3 +147,22 @@
   .tl-spent-piles { gap: 6px; padding-inline: 8px; }
   .tl-spent-decks { gap: 6px; }
 }
+
+/* Keep reading a card separate from placing one. */
+.tl-hand-tools { position: sticky; left: 0; display: flex; align-items: center; gap: 8px; }
+.tl-hand-inspect {
+  min-height: 44px; min-width: 44px; padding: 4px 10px; border: 1px solid #8f7950;
+  border-radius: 5px; background: #27231c; color: #ffe5aa; font-size: .875rem;
+  font-weight: 700; white-space: nowrap;
+}
+.tl-hand-inspect:hover { background: #443626; }
+.tl-hand-scroll [data-preview-target=true]:not([data-selected=true]) {
+  box-shadow: inset 0 0 0 2px #e5c482, 0 3px 8px #000a;
+}
+.tl-hand-scroll [data-preview-target=true]:not([data-selected=true])::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border: 2px solid #e5c482; border-radius: inherit;
+}
+.tl-hand-scroll [data-hand-idx]:focus-visible, .tl-hand-inspect:focus-visible,
+.tl-card-preview button:focus-visible { outline: 2px solid #ffe5aa; outline-offset: -3px; }
+.tl-card-preview { width: min(420px, calc(100% - 20px)); }

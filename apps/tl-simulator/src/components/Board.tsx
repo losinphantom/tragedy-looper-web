@@ -3,7 +3,7 @@ import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 're
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
 import type { TragedyGameState } from '../game/game';
-import { getCardImageUrl, getCardLabel } from './board/boardHelpers';
+import { CardPreview } from './board/CardPreview';
 import { ReferenceSheetModal } from './ReferenceSheetModal';
 import { ScriptSelectorScreen } from './ScriptSelectorScreen';
 import { LobbyWaitScreen } from './LobbyWaitScreen';
@@ -792,22 +792,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         />
       )}
 
-      {/* Card Preview Modal */}
       {previewCard && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm cursor-pointer"
-          onClick={() => setPreviewCard(null)}
-        >
-          <div data-card-preview="" className="relative max-w-[min(400px,90vw)] max-h-[90vh] transform transition-all animate-in fade-in zoom-in-95 duration-200">
-            <img
-              src={getCardImageUrl(previewCard.cardId, previewCard.deckId)}
-              alt={getCardLabel(previewCard.cardId)}
-              className="w-full h-auto rounded-2xl shadow-[0_0_60px_rgba(255,255,255,0.15)] border-2 border-white/20"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>
-        </div>
-       )}
+        <CardPreview cardId={previewCard.cardId} deckId={previewCard.deckId} onClose={() => setPreviewCard(null)} />
+      )}
 
       {/* Flying Card Animation Layer */}
       <FlyingCardLayer flyingCards={flyingCards} onCardComplete={handleFlyingCardComplete} />
