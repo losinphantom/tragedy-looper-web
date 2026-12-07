@@ -45,6 +45,16 @@ export function validatePlayCard(
     return { ok: false, reason: '主人公只能在 protagonist_plan 阶段出牌' };
   }
 
+  if (!isMastermind && G.v1.settings.leaderMode
+      && G.v1.leaderTurnOrder[G.v1.leaderTurnIndex] !== playerID) {
+    return { ok: false, reason: '只能在自己的出牌顺序出牌' };
+  }
+
+  if (isMastermind && G.v1.loopState?.abilityUsage?.['__secret_key_card_limit']?.usedToday
+      && G.v1.playedCards.some(card => card.playedBySeat === playerID)) {
+    return { ok: false, reason: '密钥惩罚期间每天只能出1张牌' };
+  }
+
   if (!getActionDeckIdsForSeat(G, playerID).includes(deckId)) {
     return { ok: false, reason: '不能从不归自己控制的牌组出牌' };
   }
@@ -104,6 +114,22 @@ export function validatePlayCard(
   }
 
   return { ok: true };
+}
+
+/** Enumerate targets from the current actor's seat view, not the animation snapshot. */
+export function getLegalCardPlacementTargets(
+  G: TragedyGameState,
+  playerID: string,
+  phase: string | undefined,
+  { cardTemplateId, deckId }: { cardTemplateId: string; deckId: string },
+): { characters: Set<string>; locations: Set<string> } {
+  const accepts = (type: 'character' | 'location') => (targetId: string) =>
+    validatePlayCard(G, playerID, cardTemplateId, type, targetId, phase, deckId).ok;
+
+  return {
+    characters: new Set(Object.keys(G.v1.characters).filter(accepts('character'))),
+    locations: new Set(Object.keys(G.v1.locations).filter(accepts('location'))),
+  };
 }
 
 /**

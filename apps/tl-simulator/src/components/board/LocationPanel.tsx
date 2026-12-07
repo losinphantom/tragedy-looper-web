@@ -59,9 +59,10 @@ export const LocationPanel: React.FC<LocationPanelProps> = ({
 }) => {
   const charsInLoc = Object.entries(characters).filter(([_, c]) => c.locationId === locId);
   const n = charsInLoc.length;
+  const isCardPlayTarget = isCardPlayMode && highlightSemantic === 'legal-target';
   const { setNodeRef, isOver } = useDroppable({
     id: `location:${locId}`,
-    disabled: !isCardPlayMode,
+    disabled: !isCardPlayTarget,
   });
 
   // Responsive detection for card sizes (matching Tailwind's 2xl breakpoint)
@@ -92,19 +93,18 @@ export const LocationPanel: React.FC<LocationPanelProps> = ({
     <div
       ref={setNodeRef}
       data-loc-id={locId}
+      data-card-play-target={isCardPlayTarget || undefined}
       className={cn(
         'tl-board-location relative h-full group transition-all duration-300 border',
-        isOver && isCardPlayMode
+        isOver && isCardPlayTarget
           ? 'border-gold-300 ring-2 ring-inset ring-gold-300 shadow-[0_0_30px_rgba(251,191,36,0.45)] z-20 cursor-crosshair brightness-110'
           : highlightSemantic === 'legal-target'
             ? 'border-gold-400/80 ring-2 ring-inset ring-gold-400 shadow-glow-gold z-10 cursor-crosshair'
             : highlightSemantic === 'recently-changed'
               ? 'border-white/60 shadow-[0_0_20px_rgba(255,255,255,0.3)] z-10'
-              : isCardPlayMode
-                ? 'border-loop-400/50 ring-2 ring-inset ring-loop-400 shadow-glow-cyan z-10 hover:brightness-125 cursor-crosshair'
-                : 'border-white/5 z-0 hover:border-white/10',
+              : 'border-white/5 z-0 hover:border-white/10',
       )}
-      onClick={onClickLocation}
+      onClick={isCardPlayTarget ? onClickLocation : undefined}
     >
       {/* Background Art */}
       <div className="tl-board-landscape absolute inset-0 bg-cover bg-center pointer-events-none" style={{ backgroundImage: `url(${playmatImage})` }} />
@@ -160,12 +160,12 @@ export const LocationPanel: React.FC<LocationPanelProps> = ({
                 e.stopPropagation();
                 if (draggingCharId) return;
                 if (isCardPlayMode) {
-                  onClickCharacter(charId);
+                  if (characterHighlights[charId] === 'legal-target') onClickCharacter(charId);
                 } else {
                   onFocusChar(focusCharId === charId ? null : charId);
                 }
               }}
-              onPointerDown={(e) => { e.stopPropagation(); onLongPressStart(charId); }}
+              onPointerDown={(e) => { e.stopPropagation(); if (!isCardPlayMode) onLongPressStart(charId); }}
               onPointerUp={onLongPressEnd}
               onPointerLeave={onLongPressEnd}
               onViewChar={onViewChar}

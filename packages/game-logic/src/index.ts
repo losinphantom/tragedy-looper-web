@@ -166,6 +166,7 @@ export type {
 export { buildIncidentInstanceKey, loadScript, getScriptPlayability } from './scriptLoader';
 export type { ScriptSetupResult, ScriptPlayability } from './scriptLoader';
 export { resolveAllCards } from './action-cards/cardResolver';
+export { getLegalCardPlacementTargets } from './action-cards/cardValidator';
 export type { PlayedCard, ResolutionEffect } from './action-cards/cardResolver';
 
 // Re-export data utilities that consumers may need

@@ -58,9 +58,10 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     { type: 'despair', label: '绝望', value: char.tokens?.despair ?? 0, tone: 'border-red-400/70 text-red-200' },
   ].filter(counter => counter.value > 0);
   const charPlayedCards = playedCards.filter(c => c.targetType === 'character' && c.targetId === charId);
+  const isCardPlayTarget = isCardPlayMode && highlightSemantic === 'legal-target';
   const { setNodeRef, isOver } = useDroppable({
     id: `character:${charId}`,
-    disabled: !isCardPlayMode || !char.alive,
+    disabled: !isCardPlayTarget,
   });
 
   // ── Floating animations & Death state ──
@@ -180,13 +181,14 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     <div
       ref={setNodeRef}
       data-char-id={charId}
+      data-card-play-target={isCardPlayTarget || undefined}
       className={cn(
         'tl-character relative group/char transition-all',
-        isCardPlayMode ? 'cursor-crosshair' : '',
+        isCardPlayTarget ? 'cursor-crosshair' : '',
         isFocused ? 'z-[100]' : 'z-30 hover:z-40',
         isDragging ? 'opacity-50 scale-95' : '',
         isGhosted ? 'opacity-0 pointer-events-none' : '',
-        isOver && isCardPlayMode ? 'scale-[1.03]' : '',
+        isOver && isCardPlayTarget ? 'scale-[1.03]' : '',
       )}
       onClick={onClickCard}
       onPointerDown={onPointerDown}

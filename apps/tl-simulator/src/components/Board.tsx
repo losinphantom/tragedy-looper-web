@@ -1,4 +1,4 @@
-import { canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getGoodwillNinjaClaimChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, canPassWithMastermindNext, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
+import { getLegalCardPlacementTargets, canSkipToFinalGuess, getProtagonistSeats, getActionDeckIdsForSeat, getCultistCardResolveChoices, getInformerAnswerChoices, getGoodwillNinjaClaimChoices, getMaxCardsForSeat, getLivingBoardCharacterIds, canPassWithMastermindNext, hasCardResolveChoiceWindow, usesSeparateProtagonistDecks } from '@tragedy/game-logic';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
@@ -240,20 +240,22 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     return info;
   }, [G.v1.characters]);
 
+  const selectedCard = selectedHandCard === null ? undefined : handEntries[selectedHandCard];
+  const cardTemplateId = selectedCard?.cardTemplateId;
+  const cardDeckId = selectedCard?.deckId;
   const legalTargets = React.useMemo(() => {
     if (!isCardPlayMode) {
       return getLegalTargetsFromInteractionState(interactionState, false);
     }
-
-    const chars = new Set<string>();
-    for (const [id, ch] of Object.entries(G.v1.characters)) {
-      if (ch.alive) chars.add(id);
+    if (viewerSeatId === null || cardTemplateId === undefined || cardDeckId === undefined) {
+      return { characters: new Set<string>(), locations: new Set<string>() };
     }
-    return {
-      characters: chars,
-      locations: new Set(Object.keys(G.v1.locations)),
-    };
-  }, [interactionState, isCardPlayMode, G.v1.characters, G.v1.locations]);
+
+    return getLegalCardPlacementTargets(_realG, viewerSeatId, ctx.phase, {
+      cardTemplateId,
+      deckId: cardDeckId,
+    });
+  }, [_realG, ctx.phase, interactionState, isCardPlayMode, viewerSeatId, cardTemplateId, cardDeckId]);
 
   const boardHighlights = React.useMemo(() => {
     return getBoardHighlights(
@@ -337,23 +339,21 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   // ── Handlers ──
   const handlePlayCard = (targetType: 'location' | 'character', targetId: string) => {
-    if (selectedHandCard !== null && myHand && selectedHandCard < myHand.length) {
-      if (!canPlayCards || cardsRemaining <= 0) return;
+    if (!isCardPlayMode || selectedHandCard === null || !selectedCard) return;
+    const eligible = targetType === 'character' ? legalTargets.characters : legalTargets.locations;
+    if (!eligible.has(targetId)) return;
 
-      const { cardTemplateId, deckId } = handEntries[selectedHandCard];
-      if (separateDecks && spentDeckIds.has(deckId)) return;
-      const handCardEl = document.querySelector(`[data-hand-idx="${selectedHandCard}"]`);
-      
-      if (handCardEl) {
-        pendingFlightRef.current = {
-          rect: handCardEl.getBoundingClientRect(),
-          templateId: cardTemplateId
-        };
-      }
-
-      moves.playCard(cardTemplateId, targetType, targetId, deckId);
-      setSelectedHandCard(null);
+    const { cardTemplateId, deckId } = selectedCard;
+    const handCardEl = document.querySelector(`[data-hand-idx="${selectedHandCard}"]`);
+    if (handCardEl) {
+      pendingFlightRef.current = {
+        rect: handCardEl.getBoundingClientRect(),
+        templateId: cardTemplateId,
+      };
     }
+
+    moves.playCard(cardTemplateId, targetType, targetId, deckId);
+    setSelectedHandCard(null);
   };
 
   const handleFlyingCardComplete = (id: string) => {
@@ -570,7 +570,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
                 focusCharId={focusCharId}
                 draggingCharId={draggingCharId}
                 isMastermind={isMastermind}
-                isCardPlayMode={canPlayCards && selectedHandCard !== null}
+                isCardPlayMode={isCardPlayMode}
                 onClickLocation={() => handlePlayCard('location', locId)}
                 onClickCharacter={(charId) => handlePlayCard('character', charId)}
                 onFocusChar={setFocusCharId}

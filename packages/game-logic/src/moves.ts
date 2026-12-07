@@ -823,30 +823,6 @@ const playCard: Move<TragedyGameState> = (
 
   const isMastermind = playerID === '0';
 
-  // ── Phase validation ──
-  if (isMastermind && ctx.phase !== 'mastermind_plan') return INVALID_MOVE;
-  if (!isMastermind && ctx.phase !== 'protagonist_plan') return INVALID_MOVE;
-
-  // ── leaderMode: 只有当前轮次主角可出牌 ──
-  if (!isMastermind && G.v1.settings.leaderMode && ctx.phase === 'protagonist_plan') {
-    const currentSeat = G.v1.leaderTurnOrder[G.v1.leaderTurnIndex];
-    if (playerID !== currentSeat) return INVALID_MOVE;
-  }
-
-  // ── playerCount 出牌上限校验 ──
-  const maxForSeat = getMaxCardsForSeat(G, playerID);
-  const alreadyPlayed = G.v1.playedCards.filter(c => c.playedBySeat === playerID).length;
-  if (alreadyPlayed >= maxForSeat) return INVALID_MOVE;
-
-  // ── LL 密钥限牌：密钥惩罚激活时剧作家当天限出1张 ──
-  if (isMastermind) {
-    const limitFlag = G.v1.loopState?.abilityUsage?.['__secret_key_card_limit'];
-    if (limitFlag?.usedToday) {
-      const mmPlayed = G.v1.playedCards.filter(c => c.playedBySeat === '0').length;
-      if (mmPlayed >= 1) return INVALID_MOVE;
-    }
-  }
-
   const deckId = sourceDeckId ?? playerID;
   const hand = G.seatHands[deckId] || [];
   const validation = validatePlayCard(G, playerID, cardTemplateId, targetType, targetId, ctx.phase, deckId);
