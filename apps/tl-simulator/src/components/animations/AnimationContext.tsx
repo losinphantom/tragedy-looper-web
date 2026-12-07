@@ -286,7 +286,7 @@ export const AnimationProvider: React.FC<{
               setDisplayedG(curr => {
                 let next = curr;
                 for (const eff of (payload.effects || [])) {
-                  if (eff.kind === 'counter') {
+                  if (eff.kind === 'counter' && eff.delta !== 0) {
                     const { targetId, targetType } = payload;
                     const field = COUNTER_MAP[eff.counter] || COUNTER_MAP[eff.counter?.replace(/_plus$|_minus$/, '')];
                     if (field && targetType === 'character') {

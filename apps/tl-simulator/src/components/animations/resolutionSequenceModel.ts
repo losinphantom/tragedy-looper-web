@@ -20,13 +20,13 @@ function buildResolveEffectTitle(payload: any): string {
   if (effects.some((effect: any) => effect.kind === 'move')) {
     return `${subject} 发生了移动`;
   }
-  if (effects.some((effect: any) => effect.kind === 'counter')) {
+  if (effects.some((effect: any) => effect.kind === 'counter' && effect.delta !== 0)) {
     return `${subject} 的状态发生变化`;
   }
   if (effects.some((effect: any) => effect.kind === 'forbidden')) {
     return `${subject} 受到限制效果`;
   }
-  if (effects.some((effect: any) => effect.kind === 'no_effect')) {
+  if (effects.some((effect: any) => effect.kind === 'no_effect' || (effect.kind === 'counter' && effect.delta === 0))) {
     return `${subject} 本次没有受到影响`;
   }
   return `${subject} 的效果结算`;

@@ -298,6 +298,45 @@ describe('phases — onBegin hooks', () => {
       ]));
     });
 
+    it.each([
+      { initial: 0, paired: false, deltas: [0], outcome: '不安无变化' },
+      { initial: 1, paired: false, deltas: [-1], outcome: '不安 -1' },
+      { initial: 0, paired: true, deltas: [1, -1], outcome: '不安 -1' },
+    ])('records actual Paranoia changes from $initial with paired +1: $paired', ({
+      initial, paired, deltas, outcome,
+    }) => {
+      const G = createGame();
+      setupBasicGame(G);
+      G.v1.settings.playerCount = 2;
+      G.v1.characters.doctor.tokens.paranoia = initial;
+      const remove = 'protagonist_unease_minus_1';
+      G.v1.playedCards = [{
+        id: 'remove', cardTemplateId: remove, owner: 'protagonist',
+        targetType: 'character', targetId: 'doctor', faceUp: false,
+        playedBySeat: '1', playedFromDeck: '3',
+      }];
+      if (paired) {
+        G.v1.playedCards.push({
+          id: 'add', cardTemplateId: 'mastermind_unease_plus_1', owner: 'mastermind',
+          targetType: 'character', targetId: 'doctor', faceUp: false, playedBySeat: '0',
+        });
+      }
+
+      beginResolveCardsPhase(G);
+
+      expect(G.v1.characters.doctor.tokens.paranoia).toBe(0);
+      const frames = G.v1.eventLogs.filter(event => event.type === 'resolve_effect');
+      expect(frames.flatMap(event => event.payload.effects.map((effect: { delta: number }) => effect.delta))).toEqual(deltas);
+      expect(frames.at(-1)?.payload.cards).toEqual([
+        expect.objectContaining({ cardTemplateId: remove, playedFromDeck: '3', faceUp: true }),
+      ]);
+      expect(G.publicLog).toEqual(expect.arrayContaining([
+        expect.stringMatching(new RegExp(`医生 ${outcome}$`)),
+        expect.stringMatching(new RegExp(`主人公蓝.*的影响：${outcome}$`)),
+      ]));
+      expect(G.board.usedOncePerLoopCards).toContain(`3:${remove}`);
+    });
+
     it('removes hope+1 from protagonist hands after a successful single use', () => {
       const G = createGame();
       setupBasicGame(G);
