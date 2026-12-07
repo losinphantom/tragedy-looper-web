@@ -99,6 +99,11 @@ const CARD_ASSET_MAP: Record<string, Record<SeatColor, string>> = {
   protagonist_move_vertical:   { mastermind: '', orange: '主人公橙移动上下.png',   green: '主人公绿移动上下.png',   blue: '主人公蓝移动上下.png' },
   protagonist_move_horizontal: { mastermind: '', orange: '主人公橙移动左右.png',   green: '主人公绿移动左右.png',   blue: '主人公蓝移动左右.png' },
   protagonist_forbid_movement: { mastermind: '', orange: '主人公橙移动禁止.png',   green: '主人公绿移动禁止.png',   blue: '主人公蓝移动禁止.png' },
+  // Rei hand types have their own readable faces; no early face is exposed to opponents.
+  protagonist_unease_plus_2: { mastermind: '', orange: 'rei-orange-paranoia-2.svg', green: 'rei-green-paranoia-2.svg', blue: 'rei-blue-paranoia-2.svg' },
+  protagonist_hope_plus_1: { mastermind: '', orange: 'rei-orange-hope-1.svg', green: 'rei-green-hope-1.svg', blue: 'rei-blue-hope-1.svg' },
+  mastermind_goodwill_plus_1: { mastermind: 'rei-mastermind-goodwill-1.svg', orange: '', green: '', blue: '' },
+  mastermind_despair_plus_1: { mastermind: 'rei-mastermind-despair-1.svg', orange: '', green: '', blue: '' },
 };
 
 /** 卡背路径 */

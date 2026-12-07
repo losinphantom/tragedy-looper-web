@@ -20,7 +20,7 @@ import {
   buildAhrStorytellerShiftTokenTargetSlots,
 } from '../../moduleInteractionBuilders';
 import type { ModuleLifecycleHooks } from '../../moduleLifecycle';
-import { addToken } from '../../../utils/tokenHelpers';
+import { PROTAGONIST_DECK_IDS } from '../../../playerConfig';
 import {
   anotherHorizonRevisedGoodwillTargetSlotBuilders,
   anotherHorizonRevisedGoodwillTraitOverrides,
@@ -37,11 +37,9 @@ const tragedySetId = 'another_horizon_revised';
 const lifecycleHooks: ModuleLifecycleHooks = {
   loop_setup: [
     ({ G }) => {
-      addToken(G.v1.protagonists, 'paranoia', 2);
-      addToken(G.v1.mastermind, 'goodwill', 1);
-      if (G.loopIndex === 0) {
-        addToken(G.v1.mastermind, 'despair', 1);
-      }
+      for (const deckId of PROTAGONIST_DECK_IDS) G.seatHands[deckId].push('protagonist_unease_plus_2');
+      G.seatHands['0'].push('mastermind_goodwill_plus_1');
+      if (G.loopIndex === 0) G.seatHands['0'].push('mastermind_despair_plus_1');
     },
   ],
 };
