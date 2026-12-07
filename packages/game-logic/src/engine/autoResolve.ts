@@ -17,6 +17,7 @@ import {
   getIncidentTriggerValue,
 } from '../runtime/incidents';
 import { CHARACTERS } from '@tragedy/domain';
+import { buildIncidentInstanceKey } from '../runtime/incidentSchedule';
 
 export interface IncidentTriggerStatus {
   shouldTrigger: boolean;
@@ -156,8 +157,11 @@ export function autoResolveIncidents(G: TragedyGameState): TimingResolution {
     lossTriggered: false,
   };
 
+  const counts = new Map<string, number>();
   for (const inc of scheduled) {
-    const key = `${day}_${inc.incidentId}`;
+    const index = counts.get(inc.incidentId) ?? 0;
+    counts.set(inc.incidentId, index + 1);
+    const key = buildIncidentInstanceKey(day, inc.incidentId, index);
     const culpritId = (G.v1.incidentCulprits as Record<string, string>)?.[key] ?? '';
 
     const triggerStatus = getIncidentTriggerStatus(G, day, inc.incidentId, culpritId);
@@ -187,10 +191,11 @@ export function autoResolveIncidents(G: TragedyGameState): TimingResolution {
       day,
       incidentId: inc.incidentId,
       culpritId,
-      wasImmune: isImmune
+      wasImmune: isImmune,
+      occurrenceId: key,
     });
 
-    const occurrence = { day, incidentId: inc.incidentId, culpritId };
+    const occurrence = { day, incidentId: inc.incidentId, culpritId, occurrenceId: key };
     const result = resolveTimingWindow(G, 'incident_resolve', occurrence);
     const aftermath = resolveTimingWindow(G, 'post_incident_resolve', occurrence);
     aggregated.executed.push(...result.executed, ...aftermath.executed);

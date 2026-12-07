@@ -616,6 +616,7 @@ const selectScript: Move<TragedyGameState> = ({ G, ctx, events, playerID }, scri
   G.v1.activePlots = script.activePlots;
   G.v1.loopState = script.loopState;
   G.v1.wmFireOfDemiseOccurred = false;
+  G.v1.ahrSingularityOccurrenceIds = [];
   G.v1.castDefinitions = script.castDefinitions;
   G.v1.currentScriptId = scriptId;
   G.leaderSeat = G.v1.leader;
@@ -3479,7 +3480,7 @@ function executeIncidentEffects(
     const resolution = resolveTimingWindow(
       G,
       'incident_resolve',
-      { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId },
+      { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId, occurrenceId: incident.id },
       usedSelections,
     );
     if (resolution.executed.length === 0) {
@@ -3502,7 +3503,7 @@ function executeIncidentEffects(
     const ruleCtx = {
       G,
       timing: 'incident_resolve',
-      incident: { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId },
+      incident: { day: incident.day, incidentId: incident.incidentId, culpritId: incident.culpritId, occurrenceId: incident.id },
       selectedTargets: usedSelections,
     };
     proc.execute(ruleCtx);

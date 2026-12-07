@@ -7304,8 +7304,8 @@ describe('script playability gate', () => {
     );
 
     expect(G.v1.protagonistKilled).toBe(true);
-    expect((G.v1 as any).ahrSingularityOccurred).toBe(true);
-    expect(G.v1.loopState.abilityUsage.__ahr_world_shift_today?.usedToday).toBeFalsy();
+    expect(G.v1.ahrSingularityOccurrenceIds).toEqual(['1_singularity']);
+    expect(G.v1.loopState.abilityUsage.__ahr_world_shift_today?.usedToday).toBe(true);
   });
 
   it('resolves later current AHR singularity occurrences in the front world as world shifts', () => {
@@ -7315,7 +7315,7 @@ describe('script playability gate', () => {
     G.v1.settings.autoResolve = false;
     G.v1.ex.enabled = true;
     G.v1.ex.gauge = 0;
-    (G.v1 as any).ahrSingularityOccurred = true;
+    G.v1.ahrSingularityOccurrenceIds = ['1_singularity'];
     G.v1.characters = {
       doctor: {
         locationId: 'city',

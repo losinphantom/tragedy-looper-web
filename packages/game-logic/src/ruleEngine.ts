@@ -26,6 +26,8 @@ export interface RuleContext {
     day: number;
     incidentId: string;
     culpritId: string;
+    /** Only actual scheduled incidents have an occurrence ID. Copied effects do not. */
+    occurrenceId?: string;
   };
   /** 交互式能力 / 事件选择的目标 */
   selectedTargets?: Record<string, string>;
@@ -134,7 +136,7 @@ export function clearActiveRules(G: TragedyGameState): void {
 export function resolveTimingWindow(
   G: TragedyGameState,
   timing: string,
-  incident?: { day: number; incidentId: string; culpritId: string },
+  incident?: RuleContext['incident'],
   selectedTargets?: Record<string, string>,
   { mandatoryOnly = false }: { mandatoryOnly?: boolean } = {},
 ): TimingResolution {
