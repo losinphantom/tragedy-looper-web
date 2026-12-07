@@ -186,8 +186,8 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
       }
       resetExForNewLoop(G);
       syncMidnightZoneExKeyPersons(G);
-      runModuleLifecycle(G, 'loop_setup');
       resetAllHands(G);
+      runModuleLifecycle(G, 'loop_setup');
       if (G.v1.loopState.lastWillHopeNextLoop) {
         for (const deckId of PROTAGONIST_DECK_IDS) G.seatHands[deckId].push('protagonist_hope_plus_1');
         G.v1.loopState.lastWillHopeNextLoop = false;

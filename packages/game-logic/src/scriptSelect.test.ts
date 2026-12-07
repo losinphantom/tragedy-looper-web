@@ -6737,9 +6737,11 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn() },
     });
 
-    expect(getToken(G.v1.protagonists, 'paranoia')).toBe(2);
-    expect(getToken(G.v1.mastermind, 'goodwill')).toBe(1);
-    expect(getToken(G.v1.mastermind, 'despair')).toBe(1);
+    for (const deckId of ['1', '2', '3']) {
+      expect(G.seatHands[deckId]).toContain('protagonist_unease_plus_2');
+      expect(G.seatHands[deckId]).not.toContain('protagonist_hope_plus_1');
+    }
+    expect(G.seatHands['0']).toEqual(expect.arrayContaining(['mastermind_goodwill_plus_1', 'mastermind_despair_plus_1']));
   });
 
   it('grants current AHR recurring loop resources without repeating first-loop despair', () => {
@@ -6752,9 +6754,12 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn() },
     });
 
-    expect(getToken(G.v1.protagonists, 'paranoia')).toBe(2);
-    expect(getToken(G.v1.mastermind, 'goodwill')).toBe(1);
-    expect(getToken(G.v1.mastermind, 'despair')).toBe(0);
+    for (const deckId of ['1', '2', '3']) {
+      expect(G.seatHands[deckId]).toContain('protagonist_unease_plus_2');
+      expect(G.seatHands[deckId]).not.toContain('protagonist_hope_plus_1');
+    }
+    expect(G.seatHands['0']).toContain('mastermind_goodwill_plus_1');
+    expect(G.seatHands['0']).not.toContain('mastermind_despair_plus_1');
   });
 
   it('assigns LL Ex cards and betrayer victory conditions during first loop setup', () => {
