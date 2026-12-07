@@ -1,18 +1,17 @@
 import { CHARACTERS } from '@tragedy/domain';
 import {
   noGoodwillTargets,
+  goodwillNotUsed,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { addToken, getToken } from '../../../utils/tokenHelpers';
 import { applyCharacterTokenDelta } from '../../ahrState';
-import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 import { resolveTarget } from './local';
 
 export const teacherSupportGoodwillHandlers: GoodwillHandlerRegistry = {
   teacher_gw3: ({ G, charId, selectedTargets }) => {
     const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
+    if (!self || !self.alive) return goodwillNotUsed();
 
     const students = Object.entries(G.v1.characters)
       .filter(([id, ch]) => id !== charId && ch.locationId === self.locationId && ch.alive)
@@ -35,10 +34,6 @@ export const teacherSupportGoodwillHandlers: GoodwillHandlerRegistry = {
     } else if (removeTarget) {
       addToken(G.v1.characters[removeTarget], 'paranoia', -1);
       G.publicLog.push(`📋 ${charId}（教师）使用友好能力：${removeTarget} -1 不安`);
-    }
-
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'teacher_gw3')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.teacher_gw3`);
     }
     return noGoodwillTargets();
   },

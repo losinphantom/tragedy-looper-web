@@ -1,23 +1,21 @@
 import {
   goodwillTargets,
-  noGoodwillTargets,
+  goodwillNotUsed,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { addToken, getToken } from '../../../utils/tokenHelpers';
 import { recordRevealedRole } from '../../../revealTracker';
-import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 import { resolveTargetFromSlots } from './local';
 
 export const forensicScientistGoodwillHandlers: GoodwillHandlerRegistry = {
   forensic_scientist_gw2: ({ G, charId, selectedTargets }) => {
     const self = G.v1.characters[charId];
-    if (!self || !self.alive) return { targetedCharacterIds: [] };
+    if (!self || !self.alive) return goodwillNotUsed();
 
     const others = Object.entries(G.v1.characters)
       .filter(([id, ch]) => id !== charId && ch.locationId === self.locationId && ch.alive)
       .map(([id]) => id);
-    if (others.length < 2) return { targetedCharacterIds: [] };
+    if (others.length < 2) return goodwillNotUsed();
 
     const fromCandidates = others.filter((id) => (
       getToken(G.v1.characters[id], 'paranoia') > 0
@@ -40,7 +38,7 @@ export const forensicScientistGoodwillHandlers: GoodwillHandlerRegistry = {
       ? selectedTargets.toCharacter
       : others.find(id => id !== fromId);
     if (!fromId || !toId || !tokenType || !source || getToken(source, tokenType) <= 0) {
-      return { targetedCharacterIds: [] };
+      return goodwillNotUsed();
     }
 
     addToken(G.v1.characters[fromId], tokenType, -1);
@@ -51,9 +49,6 @@ export const forensicScientistGoodwillHandlers: GoodwillHandlerRegistry = {
       goodwill: '友好',
     };
     G.publicLog.push(`📋 ${charId}（鉴识官）使用友好能力：${fromId} → ${toId} 转移1枚${labels[tokenType]}`);
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'forensic_scientist_gw2')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.forensic_scientist_gw2`);
-    }
     return { targetedCharacterIds: [fromId, toId] };
   },
   forensic_scientist_gw5: ({ G, charId, selectedTargets }) => {
@@ -64,15 +59,12 @@ export const forensicScientistGoodwillHandlers: GoodwillHandlerRegistry = {
       ? selectedTargets.target
       : candidates[0];
     if (!deadId) {
-      return noGoodwillTargets();
+      return goodwillNotUsed();
     }
 
     const role = G.v1.hiddenRoles[deadId];
     recordRevealedRole(G, deadId, role);
     G.publicLog.push(`📋 ${charId}（鉴识官）使用友好能力：尸体 ${deadId} 身份公开为 ${role}`);
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'forensic_scientist_gw5')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.forensic_scientist_gw5`);
-    }
     return goodwillTargets(deadId);
   },
 };

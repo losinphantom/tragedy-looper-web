@@ -13,6 +13,7 @@ export interface GoodwillHandlerContext {
 
 export interface GoodwillHandlerResult {
   targetedCharacterIds?: string[];
+  used?: false;
 }
 
 export type GoodwillHandler = (ctx: GoodwillHandlerContext) => GoodwillHandlerResult | void;
@@ -21,6 +22,10 @@ export type GoodwillHandlerRegistry = Record<string, GoodwillHandler>;
 
 export function noGoodwillTargets(): GoodwillHandlerResult {
   return { targetedCharacterIds: [] };
+}
+
+export function goodwillNotUsed(): GoodwillHandlerResult {
+  return { used: false };
 }
 
 export function goodwillTargets(...targetedCharacterIds: Array<string | undefined>): GoodwillHandlerResult {

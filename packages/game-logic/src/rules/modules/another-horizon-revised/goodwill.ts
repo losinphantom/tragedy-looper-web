@@ -5,10 +5,11 @@ import { getToken } from '../../../utils/tokenHelpers';
 import { getHopeOverrideIgnoreGoodwill } from '../../../utils/effectiveValues';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
 import { getGoodwillActivationValue } from '../../ahrTokenSemantics';
-import { isBackWorld } from '../../ahrWorldShift';
+import { markWorldShiftThisDay, isBackWorld } from '../../ahrWorldShift';
 import { buildClassRepGoodwillTargetSlots, buildDoctorGoodwillTargetSlots } from '../../moduleInteractionBuilders';
 import {
   type ModuleGoodwillTargetSlotBuilder,
+  type ModuleGoodwillResolutionHook,
   type ModuleGoodwillTraitOverrideHook,
   type ModulePendingGoodwillCollector,
 } from '../../moduleGoodwill';
@@ -261,6 +262,14 @@ function buildGoodwillSummary(charId: string, abilityId: string): string {
     .find(ability => ability.id === abilityId)
     ?.rules?.[0]?.summary?.['zh-CN'] ?? '';
 }
+
+// AH p. 3: the printed once-per-loop limit triggers a Warp on use by
+// either side. The day-end handler combines it with any other Warp sources.
+export const queueLimitedGoodwillWarp: ModuleGoodwillResolutionHook = ({ G, charId, abilityId, used }) => {
+  if (!used) return;
+  const ability = CHARACTERS[charId]?.goodwillAbilities.find(entry => entry.id === abilityId);
+  if (ability?.oncePerLoop) markWorldShiftThisDay(G, `goodwill:${charId}.${abilityId}`);
+};
 
 export const anotherHorizonRevisedGoodwillTraitOverrides: ModuleGoodwillTraitOverrideHook[] = [
   ({ G, charId, currentTrait }) => {

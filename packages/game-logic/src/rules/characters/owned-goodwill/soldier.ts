@@ -2,6 +2,7 @@ import { applyCharacterTokenDelta } from '../../ahrState';
 import {
   noGoodwillTargets,
   goodwillTargets,
+  goodwillNotUsed,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { getLocalAliveOthers, resolveTarget } from './local';
@@ -9,11 +10,11 @@ import { getLocalAliveOthers, resolveTarget } from './local';
 export const soldierGoodwillHandlers: GoodwillHandlerRegistry = {
   soldier_gw2: ({ G, charId, selectedTargets }) => {
     const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
+    if (!self || !self.alive) return goodwillNotUsed();
 
     const candidates = getLocalAliveOthers(G, charId);
     const target = resolveTarget('target', candidates, selectedTargets);
-    if (!target) return noGoodwillTargets();
+    if (!target) return goodwillNotUsed();
 
     applyCharacterTokenDelta(G, target, 'paranoia', 2);
     G.publicLog.push(`📋 ${charId}（军人）使用友好能力：${target} +2 不安`);
