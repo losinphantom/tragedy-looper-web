@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { getCharLabel, getCharImageSrc } from './boardHelpers';
+import { TableReview } from './TableReview';
+import type { TableReviewDay } from './tableReview';
 import { getModuleData } from '@tragedy/domain';
 import type { CharacterState, FinalGuessRecord, FinalGuessTarget } from '@tragedy/game-logic';
 
@@ -18,6 +20,7 @@ interface FinalGuessOverlayProps {
   tragedySetId: string;
   targets?: FinalGuessTarget[];
   guesses: FinalGuessRecord[];
+  reviewDays: TableReviewDay[];
   completed: boolean;
   winner?: 'mastermind' | 'protagonist' | 'betrayer_A' | 'betrayer_B' | 'betrayer_C';
   canSubmit: boolean;
@@ -28,8 +31,9 @@ interface FinalGuessOverlayProps {
 }
 
 export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
-  characters, tragedySetId, targets = [], guesses, completed, winner, canSubmit, onSubmitGuess,
+  characters, tragedySetId, targets = [], guesses, reviewDays, completed, winner, canSubmit, onSubmitGuess,
 }) => {
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, FinalGuessDraft>>({});
   const availableRoles = useMemo(() => {
     const moduleData = getModuleData(tragedySetId);
@@ -55,16 +59,27 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-      <div className="w-full max-w-5xl bg-obsidian-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+    <div data-final-guess="" className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-300">
+      <div className="w-full max-w-5xl max-h-full flex flex-col bg-obsidian-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-6 border-b border-white/10 bg-gradient-to-r from-obsidian-900 via-purple-900/20 to-obsidian-900">
-          <h2 className="text-2xl font-black tracking-widest text-center">
-            <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 bg-clip-text text-transparent">
-              🎯 最终猜测
-            </span>
-          </h2>
-          <p className="text-center text-slate-400 text-sm mt-2">
+        <div className="shrink-0 p-3 sm:p-6 border-b border-white/10 bg-gradient-to-r from-obsidian-900 via-purple-900/20 to-obsidian-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-2xl font-black tracking-widest text-center">
+              <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 bg-clip-text text-transparent">
+                🎯 最终猜测
+              </span>
+            </h2>
+            {reviewDays.length > 0 && (
+              <button type="button" className="tl-review-open" aria-haspopup="dialog"
+                onClick={event => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  setReviewOpen(true);
+                }}>
+                翻牌记录
+              </button>
+            )}
+          </div>
+          <p className="text-slate-400 text-sm mt-2">
             {completed
               ? '最终猜测已结束。'
               : canSubmit
@@ -76,7 +91,7 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
         </div>
 
         {/* Character List */}
-        <div className="p-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
+        <div className="p-3 sm:p-6 min-h-0 max-h-[60vh] overflow-y-auto custom-scrollbar">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {charEntries.map(([charId, char]) => {
               const guess = guesses.find(g => g.charId === charId);
@@ -91,6 +106,7 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
               return (
                 <div
                   key={charId}
+                  data-guess-character={charId}
                   className={`flex items-center gap-3 rounded-xl border p-3 transition-all ${
                     isGuessed
                       ? guess.correct
@@ -114,13 +130,13 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
                   </div>
 
                   {/* Name */}
-                  <div className="flex-shrink-0 w-20">
+                  <div className="flex-shrink-0 w-14 sm:w-20">
                     <span className="text-sm font-bold text-white block truncate">{charLabel}</span>
                     {!char.alive && <span className="text-[10px] text-blood-500">已死亡</span>}
                   </div>
 
                   {/* Role Selection / Result */}
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     {isGuessed ? (
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={`text-sm font-bold ${guess.correct ? 'text-emerald-400' : 'text-blood-400'}`}>
@@ -201,7 +217,7 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
 
         {/* Result banner */}
         {completed && (
-          <div className={`p-4 text-center font-black text-lg tracking-widest ${
+          <div className={`shrink-0 p-4 text-center font-black text-lg tracking-widest ${
             winner === 'protagonist'
               ? 'bg-emerald-900/30 text-emerald-300 border-t border-emerald-500/30'
               : 'bg-blood-900/30 text-blood-300 border-t border-blood-500/30'
@@ -212,6 +228,10 @@ export const FinalGuessOverlay: React.FC<FinalGuessOverlayProps> = ({
           </div>
         )}
       </div>
+      {reviewOpen && (
+        <TableReview days={reviewDays} returnLabel={completed ? '返回结果' : '返回推理'}
+          onClose={() => setReviewOpen(false)} />
+      )}
     </div>
   );
 };

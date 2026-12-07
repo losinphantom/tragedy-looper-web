@@ -3,20 +3,29 @@ import { getCardImageUrl, getCardLabel, getCharImageSrc, getCharLabel, getPlayma
 import { PlayedTableCards } from './PlayedTableCards';
 import type { TableReviewDay } from './tableReview';
 
-export function TableReview({ days, onClose }: {
+export function TableReview({ days, onClose, returnLabel = '回到桌面' }: {
   days: TableReviewDay[];
   onClose: () => void;
+  returnLabel?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [selected, setSelected] = useState(() => days[days.length - 1]?.key);
   const [preview, setPreview] = useState<{ id: string; deck?: string }>();
   const day = days.find(entry => entry.key === selected) ?? days[days.length - 1];
   const loops = [...new Set(days.map(entry => entry.loop))];
   useEffect(() => {
     const dialog = ref.current!;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
-    return () => dialog.close();
+    return () => { if (dialog.open) dialog.close(); };
   }, []);
+
+  const dismiss = () => {
+    ref.current?.close();
+    opener.current?.focus({ preventScroll: true });
+    onClose();
+  };
 
   return (
     <dialog
@@ -26,13 +35,13 @@ export function TableReview({ days, onClose }: {
       onCancel={event => {
         event.preventDefault();
         if (preview) setPreview(undefined);
-        else onClose();
+        else dismiss();
       }}
     >
       <div className="tl-review-head">
         <h2 id="tl-review-title">翻牌记录</h2>
-        <button type="button" onClick={preview ? () => setPreview(undefined) : onClose}>
-          {preview ? '返回记录' : '回到桌面'}
+        <button type="button" onClick={preview ? () => setPreview(undefined) : dismiss}>
+          {preview ? '返回记录' : returnLabel}
         </button>
       </div>
       {preview ? (

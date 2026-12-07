@@ -94,7 +94,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const resolvingDay = ctx.phase === 'resolve_cards';
-  const reviewFacts = G.v1.timeline?.facts;
+  const showFinalGuess = ctx.phase === 'final_guess'
+    || (ctx.phase === 'match_end' && !!_realG.v1.finalGuess);
+  const reviewFacts = (showFinalGuess ? _realG : G).v1.timeline?.facts;
   const reviewDays = useMemo(() => getTableReviewDays(reviewFacts ?? [], resolvingDay ? {
     loop: _realG.loopIndex, day: _realG.day,
   } : undefined), [reviewFacts, resolvingDay, _realG.loopIndex, _realG.day]);
@@ -503,7 +505,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
               );
             })}
           </div>
-          {reviewDays.length > 0 && <button type="button" className="tl-review-open" onClick={() => setReviewOpen(true)}>翻牌记录</button>}
+          {reviewDays.length > 0 && !showFinalGuess && <button type="button" className="tl-review-open" onClick={() => setReviewOpen(true)}>翻牌记录</button>}
           {/* Mode indicator — clickable by mastermind */}
           <button
             onClick={() => { if (isMastermind) moves.updateSetting('autoResolve', !G.v1.settings.autoResolve); }}
@@ -769,12 +771,13 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       <ResolutionOverlay />
 
       {/* Final Guess Overlay */}
-      {(ctx.phase === 'final_guess' || (ctx.phase === 'match_end' && G.v1.finalGuess)) && (
+      {showFinalGuess && (
         <FinalGuessOverlay
           characters={_realG.v1.characters}
           tragedySetId={_realG.scriptOpen?.tragedySetId || ''}
           targets={_realG.v1.finalGuess?.targets || []}
           guesses={_realG.v1.finalGuess?.guesses || []}
+          reviewDays={reviewDays}
           completed={_realG.v1.finalGuess?.completed || false}
           winner={_realG.v1.winner}
           canSubmit={isProtagonist}
