@@ -4464,16 +4464,16 @@ describe('script playability gate', () => {
     expect(G4.v1.ex.gauge).toBe(0);
   });
 
-  it('applies AHR bizarre_murder incident Ex deltas once AHR runtime is enabled', () => {
+  it('does not grant AHR Ex for an incident without a Warp', () => {
     const G = TragedyLooper.setup!({} as any) as TragedyGameState;
     G.scriptOpen = { tragedySetId: 'another_horizon_revised' } as any;
     G.v1.ex.enabled = true;
 
     const delta = applyIncidentExDelta(G, 'bizarre_murder');
 
-    expect(delta).toBe(2);
-    expect(G.v1.ex.gauge).toBe(2);
-    expect(G.v1.ex.changedThisLoop).toBe(true);
+    expect(delta).toBe(0);
+    expect(G.v1.ex.gauge).toBe(0);
+    expect(G.v1.ex.changedThisLoop).toBe(false);
   });
 
   it('flags AHR a_long_night scripts that fix the loop count to 4', () => {
@@ -6722,7 +6722,8 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn() },
     });
 
-    expect(getToken(G.v1.protagonists, 'hope')).toBe(1);
+    for (const deckId of ['1', '2', '3']) expect(G.seatHands[deckId]).toContain('protagonist_hope_plus_1');
+      expect(G.seatHands['0']).not.toContain('protagonist_hope_plus_1');
     expect(G.v1.loopState.lastWillHopeNextLoop).toBe(false);
   });
 
@@ -7065,7 +7066,7 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn(), setPhase: vi.fn() },
     });
 
-    expect(G.v1.ex.gauge).toBe(2);
+    expect(G.v1.ex.gauge).toBe(1);
   });
 
   it('resolves current AHR dimension_warp without world shift when no_shift is selected', () => {
@@ -7120,7 +7121,7 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn(), setPhase: vi.fn() },
     });
 
-    expect(G.v1.ex.gauge).toBe(1);
+    expect(G.v1.ex.gauge).toBe(0);
   });
 
   it('emits one incident announcement per affected target instead of showing the culprit', () => {
@@ -7218,7 +7219,7 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn(), setPhase: vi.fn() },
     });
 
-    expect(G.v1.ex.gauge).toBe(2);
+    expect(G.v1.ex.gauge).toBe(1);
   });
 
   it('resolves current AHR lost_item by adding intrigue to a same-area target and moving the culprit', () => {
@@ -7265,7 +7266,7 @@ describe('script playability gate', () => {
 
     expect(getToken(G.v1.characters.nearby, 'intrigue')).toBe(1);
     expect(G.v1.characters.culprit.locationId).toBe('shrine');
-    expect(G.v1.ex.gauge).toBe(1);
+    expect(G.v1.ex.gauge).toBe(0);
   });
 
   it('kills protagonists on the first current AHR singularity occurrence in the front world', () => {
@@ -7340,7 +7341,7 @@ describe('script playability gate', () => {
       events: { endPhase: vi.fn(), setPhase: vi.fn() },
     });
 
-    expect(G.v1.ex.gauge).toBe(2);
+    expect(G.v1.ex.gauge).toBe(1);
   });
 
   it('kills protagonists on current AHR singularity in the back world when the culprit initial area has intrigue', () => {
@@ -7415,7 +7416,7 @@ describe('script playability gate', () => {
     );
 
     expect(G.v1.characters.victim.alive).toBe(false);
-    expect(G.v1.ex.gauge).toBe(1);
+    expect(G.v1.ex.gauge).toBe(0);
   });
 
   it('resolves current AHR imaginary_incident through the lost_item branch without requiring unrelated targets', () => {
@@ -7464,7 +7465,7 @@ describe('script playability gate', () => {
     expect(result).toBeUndefined();
     expect(getToken(G.v1.characters.nearby, 'intrigue')).toBe(1);
     expect(G.v1.characters.culprit.locationId).toBe('school');
-    expect(G.v1.ex.gauge).toBe(1);
+    expect(G.v1.ex.gauge).toBe(0);
   });
 
   // ── AHR 处理器覆盖率 TDD ────────────────────────────────────────────

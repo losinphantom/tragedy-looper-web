@@ -99,7 +99,17 @@ export function syncPendingInteractionsFromLegacyState(
   G: TragedyGameState,
   phase: string,
 ): void {
-  setInteractions(G, buildRuntimeInteractions(G, phase));
+  const generated = buildRuntimeInteractions(G, phase);
+  if (phase !== 'incidents') {
+    setInteractions(G, generated);
+    return;
+  }
+
+  // An incident can enqueue a private ruling without replacing the other
+  // incidents already on the table or moving the public active interaction.
+  const existing = G.v1.pendingInteractions.filter(interaction => interaction.kind !== 'mastermind_ability');
+  setInteractions(G, [...existing, ...generated.filter(interaction => interaction.kind === 'mastermind_ability')],
+    G.v1.activeInteractionId);
 }
 
 export function getPendingGoodwillInteraction(
