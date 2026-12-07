@@ -68,7 +68,10 @@ export function resolveAllCards(
   /** WM 旧印（Ex≥3）：跳过禁止密谋互抵规则 */
   skipForbidIntrigueNullification = false,
 ): ResolutionEffect[] {
-  const effects: ResolutionEffect[] = [];
+  const forbidMovement: ResolutionEffect[] = [];
+  const movement: ResolutionEffect[] = [];
+  const otherForbids: ResolutionEffect[] = [];
+  const values: ResolutionEffect[] = [];
 
   // ── 全局预处理: 禁止暗跃互抵规则 ──
   // 如果两名或以上主人公打出了 forbid_intrigue，这些卡片互相抵消
@@ -98,7 +101,7 @@ export function resolveAllCards(
 
     if (hasForbidMove) {
       for (const me of moveEntries) {
-        effects.push({
+        forbidMovement.push({
           kind: 'forbidden',
           targetId,
           cardId: me.card.id,
@@ -112,12 +115,12 @@ export function resolveAllCards(
         .filter(Boolean);
       const finalAxis = resolveMovementStack(axes);
       if (finalAxis) {
-        effects.push({ kind: 'move', targetId, axis: finalAxis });
+        movement.push({ kind: 'move', targetId, axis: finalAxis });
       }
     } else if (moveEntries.length > 0 && targetType === 'location') {
       // 移动卡放在地点上无效（规则书 L207）
       for (const me of moveEntries) {
-        effects.push({
+        movement.push({
           kind: 'no_effect',
           targetId,
           cardId: me.card.id,
@@ -132,7 +135,7 @@ export function resolveAllCards(
       if (e.def.actionFamily.startsWith('forbid_') && e.def.actionFamily !== 'forbid_movement') {
         // 禁止暗跃互抵: 如果被抵消则跳过
         if (e.def.actionFamily === 'forbid_intrigue' && forbidIntrigueNullified) {
-          effects.push({
+          otherForbids.push({
             kind: 'no_effect',
             targetId,
             cardId: e.card.id,
@@ -166,7 +169,7 @@ export function resolveAllCards(
       const convertedHope = hopeCollision && isProtagonistHopePlusOne(ve.card);
       const family = convertedHope ? 'goodwill' : ve.def.actionFamily;
       if (convertedHope) {
-        effects.push({
+        (forbidFamilies.has(family) ? otherForbids : values).push({
           kind: 'no_effect',
           targetId,
           cardId: ve.card.id,
@@ -174,7 +177,7 @@ export function resolveAllCards(
         });
       }
       if (forbidFamilies.has(family)) {
-        effects.push({
+        otherForbids.push({
           kind: 'forbidden',
           targetId,
           cardId: ve.card.id,
@@ -185,7 +188,7 @@ export function resolveAllCards(
 
       // 地点只接受阴谋指示物，其他值卡放地点上无效（规则书 L207）
       if (targetType === 'location' && family !== 'intrigue') {
-        effects.push({
+        values.push({
           kind: 'no_effect',
           targetId,
           cardId: ve.card.id,
@@ -199,7 +202,7 @@ export function resolveAllCards(
       const delta = op === 'remove' ? -amount : amount;
 
       if (delta !== 0) {
-        effects.push({
+        values.push({
           kind: 'counter',
           targetId,
           counter: family,
@@ -210,7 +213,7 @@ export function resolveAllCards(
     }
   }
 
-  return effects;
+  return [...forbidMovement, ...movement, ...otherForbids, ...values];
 }
 
 // ── Auto-apply effects to G ──────────────────────────────────────────────────

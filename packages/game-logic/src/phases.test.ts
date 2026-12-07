@@ -4,6 +4,7 @@ import { TragedyLooper } from './game';
 import type { TragedyGameState } from './game';
 import { phases } from './phases';
 import { beginGoodwillWindowPhase } from './phaseCheckpointHandlers';
+import { beginResolveCardsPhase } from './phaseResolveCardsHandler';
 import { createEmptyTokenBag, getToken } from './utils/tokenHelpers';
 import { getCardLabel } from './data/cardService';
 import { buildActiveRules } from './scriptLoader';
@@ -147,6 +148,50 @@ describe('phases — onBegin hooks', () => {
   });
 
   describe('resolve_cards', () => {
+    it('settles all movement and forbids before an earlier-placed counter', () => {
+      const G = createGame();
+      setupBasicGame(G);
+      G.v1.activePlots = [];
+      G.v1.activeRuleDefinitions = [];
+      const card = (
+        id: string, cardTemplateId: string, targetId: string, targetType: 'character' | 'location' = 'character',
+      ) => ({
+        id, cardTemplateId, targetId, targetType, faceUp: false,
+        owner: cardTemplateId.startsWith('mastermind_') ? 'mastermind' as const : 'protagonist' as const,
+      });
+      G.v1.playedCards = [
+        card('early-counter', 'protagonist_unease_plus_1', 'boy_student'),
+        card('move', 'mastermind_move_vertical', 'girl_student'),
+        card('blocked-intrigue', 'mastermind_intrigue_plus_1', 'city', 'location'),
+        card('cancel-intrigue', 'protagonist_forbid_intrigue', 'city', 'location'),
+        card('blocked-move', 'mastermind_move_horizontal', 'doctor'),
+        card('cancel-movement', 'protagonist_forbid_movement', 'doctor'),
+      ];
+
+      beginResolveCardsPhase(G);
+
+      expect(G.v1.eventLogs.filter(event => event.type.startsWith('resolve_')).map(event => [
+        event.type, event.payload.cardIds,
+      ])).toEqual([
+        ['resolve_flip_all', [
+          'early-counter', 'move', 'blocked-intrigue', 'cancel-intrigue',
+          'blocked-move', 'cancel-movement',
+        ]],
+        ['resolve_effect', ['blocked-move']],
+        ['resolve_move', ['move']],
+        ['resolve_effect', ['blocked-intrigue']],
+        ['resolve_effect', ['early-counter']],
+        ['resolve_dismiss_all', [
+          'early-counter', 'move', 'blocked-intrigue', 'cancel-intrigue',
+          'blocked-move', 'cancel-movement',
+        ]],
+      ]);
+      expect(G.v1.characters.girl_student.locationId).toBe('shrine');
+      expect(G.v1.characters.boy_student.tokens.paranoia).toBe(1);
+      expect(G.v1.characters.doctor.locationId).toBe('hospital');
+      expect(G.v1.locations.city.tokens.intrigue).toBe(0);
+    });
+
     it('emits per-target resolve frames and clears played cards after resolution', () => {
       const G = createGame();
       setupBasicGame(G);
