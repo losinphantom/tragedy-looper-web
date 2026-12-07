@@ -109,6 +109,9 @@ const AnimationContext = createContext<AnimationContextValue | null>(null);
 
 // A short look at the revealed board before playing the first target outcome.
 const REVEALED_BOARD_DWELL_MS = 500;
+const CARD_EFFECT_DWELL_MS = 650;
+const CARD_MOVE_CUE_MS = 280;
+const CARD_MOVE_TRAVEL_MS = 520;
 
 export function revealSettlementCards(
   playedCards: OverlayPlayedCard[],
@@ -268,12 +271,12 @@ export const AnimationProvider: React.FC<{
             },
           });
         }
-        // ── 逐目标结算弹窗 ──
+        // ── 桌面就地结算 ──
         else if (e.type === 'resolve_effect') {
           const payload = attachOverlayCardsToPayload(e.payload, revealedCardsByTargetRef.current);
           pushAnimation({
             type: 'resolve_effect',
-            durationMs: 3000,
+            durationMs: CARD_EFFECT_DWELL_MS,
             payload,
             onComplete: () => {
               // 应用数值效果
@@ -303,16 +306,16 @@ export const AnimationProvider: React.FC<{
         }
         else if (e.type === 'resolve_move') {
           const payload = attachOverlayCardsToPayload(e.payload, revealedCardsByTargetRef.current);
-          // 第一步：弹窗展示移动卡信息 3s
+          // Briefly cue the destination before the piece moves.
           pushAnimation({
             type: 'resolve_move',
-            durationMs: 3000,
+            durationMs: CARD_MOVE_CUE_MS,
             payload,
           });
-          // 第二步：弹窗结束后播放棋盘上的移动动画 800ms
+          // Move the piece on the board, then update its position.
           pushAnimation({
             type: 'char_move',
-            durationMs: 800,
+            durationMs: CARD_MOVE_TRAVEL_MS,
             payload,
             onComplete: () => {
               setDisplayedG(curr => updateCharLocation(curr, payload.charId, payload.to));
