@@ -238,12 +238,8 @@ function emitResolveFrames(
   effects: ReturnType<typeof resolveAllCards>,
   flowId: string,
 ): void {
-  const targetKeys = new Set<string>();
-  for (const playedCard of G.v1.playedCards) {
-    targetKeys.add(`${playedCard.targetType}:${playedCard.targetId}`);
-  }
-
-  // ── Step 1: 全局翻牌（同时翻开所有行动牌）──
+  // All faces become public together. Only real placed cards are used in
+  // public frames, even if a module adds a synthetic card to the resolver.
   const allRevealedCards = G.v1.playedCards.map((playedCard) => ({
     ...playedCard,
     faceUp: true,
@@ -262,109 +258,83 @@ function emitResolveFrames(
     }],
   });
 
-  // ── Step 2: 逐目标结算（只生成 resolve_effect / resolve_move）──
-  for (const targetKey of targetKeys) {
-    const [targetType, targetId] = targetKey.split(':');
-    const cardsForTarget = G.v1.playedCards.filter(
-      (playedCard) => playedCard.targetType === targetType && playedCard.targetId === targetId,
-    );
-    const cardIds = cardsForTarget.map((playedCard) => playedCard.id);
-    const revealedCardsForTarget = cardsForTarget.map((playedCard) => ({
-      ...playedCard,
-      faceUp: true,
-    }));
-    const effectsForTarget = effects.filter((effect) => effect.targetId === targetId);
+  const revealedById = new Map(allRevealedCards.map(card => [card.id, card]));
+  const cardsByTarget = new Map<string, PlayedCard[]>();
+  for (const card of allRevealedCards) {
+    const targetKey = `${card.targetType}:${card.targetId}`;
+    const cards = cardsByTarget.get(targetKey) ?? [];
+    cards.push(card);
+    cardsByTarget.set(targetKey, cards);
+  }
+  const reportedTargets = new Set<string>();
 
-    const valueEffects = effectsForTarget.filter(
-      (effect) => effect.kind === 'counter' || effect.kind === 'forbidden' || effect.kind === 'no_effect',
-    );
-    if (valueEffects.length > 0) {
-      for (const effect of valueEffects) {
-        applyEffects(G, [effect]);
-        const effectCardIds = typeof effect.cardId === 'string' ? [effect.cardId] : cardIds;
-        const effectCards = typeof effect.cardId === 'string'
-          ? revealedCardsForTarget.filter((playedCard) => playedCard.id === effect.cardId)
-          : revealedCardsForTarget;
-        appendResolveFact(G, flowId, 'resolve-effect', {
-          publicLog: [buildResolveEffectLogLine({
-            targetType,
-            targetId,
-            effect,
-            sourceCards: effectCards,
-          })],
-          eventLogs: [{
-            type: 'resolve_effect',
-            payload: toCompatibilityPayload({
-              targetKey,
-              targetType,
-              targetId,
-              cardIds: effectCardIds,
-              cards: effectCards,
-              effects: [{
-                kind: effect.kind,
-                ...(effect.kind === 'counter' ? { counter: effect.counter, delta: effect.delta } : {}),
-                ...(typeof effect.cardId === 'string' ? { cardId: effect.cardId } : {}),
-                ...(effect.kind === 'forbidden' || effect.kind === 'no_effect' ? { reason: effect.reason } : {}),
-              }],
-            }),
-          }],
-        });
-      }
-    }
+  // Apply effects and write public frames in the same global rules order.
+  for (const effect of effects) {
+    const targetId = effect.targetId;
+    if (effect.kind === 'move') {
+      const targetType = 'character';
+      const targetKey = `${targetType}:${targetId}`;
+      const from = G.v1.characters[targetId]?.locationId;
+      applyEffects(G, [effect]);
+      const to = G.v1.characters[targetId]?.locationId;
+      if (from === to) continue;
 
-    const moveEffects = effectsForTarget.filter((effect) => effect.kind === 'move');
-    let emittedMove = false;
-    if (moveEffects.length > 0) {
-      const character = G.v1.characters[targetId];
-      const fromLocation = character?.locationId;
-      applyEffects(G, moveEffects);
-      const toLocation = character?.locationId;
-      if (fromLocation !== toLocation) {
-        emittedMove = true;
-        const movementCards = revealedCardsForTarget.filter((playedCard) => (
-          getCard(playedCard.cardTemplateId)?.actionFamily === 'movement'
-        ));
-        appendResolveFact(G, flowId, 'resolve-move', {
-          publicLog: [buildResolveMoveLogLine({
-            targetId,
-            from: fromLocation,
-            to: toLocation,
-            sourceCards: movementCards,
-          })],
-          eventLogs: [{
-            type: 'resolve_move',
-            payload: toCompatibilityPayload({
-              targetKey,
-              targetType,
-              targetId,
-              charId: targetId,
-              from: fromLocation,
-              to: toLocation,
-              cardIds: movementCards.map((playedCard) => playedCard.id),
-              cards: movementCards,
-            }),
-          }],
-        });
-      }
-    }
-
-    // 如果该目标既无数值效果也无实际移动，仍然显示一个"无变化"弹窗
-    if (valueEffects.length === 0 && !emittedMove) {
-      appendResolveFact(G, flowId, 'resolve-effect', {
-        publicLog: [`📘 ${getTargetLabel(targetType, targetId)}受到 ${cardsForTarget.map(describePlayedCard).join('、') || '本次行动卡'} 的影响：本目标无变化`],
+      const cards = (cardsByTarget.get(targetKey) ?? []).filter(card =>
+        getCard(card.cardTemplateId)?.actionFamily === 'movement',
+      );
+      reportedTargets.add(targetKey);
+      appendResolveFact(G, flowId, 'resolve-move', {
+        publicLog: [buildResolveMoveLogLine({ targetId, from, to, sourceCards: cards })],
         eventLogs: [{
-          type: 'resolve_effect',
+          type: 'resolve_move',
           payload: toCompatibilityPayload({
-            targetKey,
-            targetType,
-            targetId,
-            cardIds,
-            cards: revealedCardsForTarget,
-            effects: [{ kind: 'no_effect', reason: '本目标无变化' }],
+            targetKey, targetType, targetId, charId: targetId, from, to,
+            cardIds: cards.map(card => card.id), cards,
           }),
         }],
       });
+      continue;
     }
+
+    applyEffects(G, [effect]);
+    const card = effect.cardId && revealedById.get(effect.cardId);
+    if (!card) continue;
+    const targetType = card.targetType;
+    const targetKey = `${targetType}:${targetId}`;
+    const cards = [card];
+    reportedTargets.add(targetKey);
+    appendResolveFact(G, flowId, 'resolve-effect', {
+      publicLog: [buildResolveEffectLogLine({ targetType, targetId, effect, sourceCards: cards })],
+      eventLogs: [{
+        type: 'resolve_effect',
+        payload: toCompatibilityPayload({
+          targetKey, targetType, targetId, cardIds: [card.id], cards,
+          effects: [{
+            kind: effect.kind,
+            cardId: card.id,
+            ...(effect.kind === 'counter'
+              ? { counter: effect.counter, delta: effect.delta }
+              : { reason: effect.reason }),
+          }],
+        }),
+      }],
+    });
+  }
+
+  // Preserve a public no-change result for targets with no applied outcome.
+  for (const [targetKey, cards] of cardsByTarget) {
+    if (reportedTargets.has(targetKey)) continue;
+    const { targetType, targetId } = cards[0];
+    appendResolveFact(G, flowId, 'resolve-effect', {
+      publicLog: [`📘 ${getTargetLabel(targetType, targetId)}受到 ${cards.map(describePlayedCard).join('、')} 的影响：本目标无变化`],
+      eventLogs: [{
+        type: 'resolve_effect',
+        payload: toCompatibilityPayload({
+          targetKey, targetType, targetId, cardIds: cards.map(card => card.id), cards,
+          effects: [{ kind: 'no_effect', reason: '本目标无变化' }],
+        }),
+      }],
+    });
   }
 
   // ── Step 3: 全局收牌 ──
