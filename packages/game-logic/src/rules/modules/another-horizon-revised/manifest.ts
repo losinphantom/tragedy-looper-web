@@ -25,6 +25,7 @@ import {
   anotherHorizonRevisedGoodwillTargetSlotBuilders,
   anotherHorizonRevisedGoodwillTraitOverrides,
   anotherHorizonRevisedPendingGoodwillCollectors,
+  queueLimitedGoodwillWarp,
 } from './goodwill';
 import { anotherHorizonRevisedRoleGoodwillAfterResolveHooks } from '../../roles/anotherHorizonRevisedGoodwillHooks';
 import { anotherHorizonRevisedIncidentProcessors } from './incidents';
@@ -104,7 +105,7 @@ export const moduleManifest: ModuleManifest = {
     incidents: anotherHorizonRevisedIncidentProcessors,
   },
   goodwillHooks: {
-    afterResolve: anotherHorizonRevisedRoleGoodwillAfterResolveHooks,
+    afterResolve: [queueLimitedGoodwillWarp, ...anotherHorizonRevisedRoleGoodwillAfterResolveHooks],
     traitOverrides: anotherHorizonRevisedGoodwillTraitOverrides,
     leaderTargetSlots: [
       ...anotherHorizonRevisedGoodwillTargetSlotBuilders,

@@ -8,6 +8,7 @@ export interface ModuleGoodwillResolutionContext {
   abilityId: string;
   selectedTargets?: Record<string, string>;
   targetedCharacterIds?: string[];
+  used: boolean;
 }
 
 export type GoodwillFollowUp = 'spellcaster_ex';

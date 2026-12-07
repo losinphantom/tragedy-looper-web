@@ -1,13 +1,12 @@
 import {
   goodwillTargets,
   noGoodwillTargets,
+  goodwillNotUsed,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { addToken, getToken } from '../../../utils/tokenHelpers';
 import { applyCharacterTokenDelta } from '../../ahrState';
 import { getDoctorGoodwillTargetIds } from '../../moduleInteractionBuilders';
-import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 export const doctorGoodwillHandlers: GoodwillHandlerRegistry = {
   doctor_gw2: ({ G, charId, selectedTargets }) => {
@@ -21,7 +20,7 @@ export const doctorGoodwillHandlers: GoodwillHandlerRegistry = {
       mode = anxious ? 'remove' : 'place';
     }
     if (!target || !candidates.includes(target) || (mode !== 'place' && mode !== 'remove')) {
-      return noGoodwillTargets();
+      return goodwillNotUsed();
     }
 
     if (mode === 'place') {
@@ -33,9 +32,6 @@ export const doctorGoodwillHandlers: GoodwillHandlerRegistry = {
     } else {
       G.publicLog.push(`📋 ${charId}（医生）使用友好能力：${target} 没有不安可移除`);
     }
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw2')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw2`);
-    }
     return goodwillTargets(target);
   },
   doctor_gw3: ({ G, charId }) => {
@@ -46,10 +42,6 @@ export const doctorGoodwillHandlers: GoodwillHandlerRegistry = {
     G.v1.loopState.abilityUsage[markerKey].usedThisLoop = true;
     G.publicLog.push(`📋 ${charId}（医生）使用友好能力：住院患者本轮可移出医院`);
     G.fullLog.push(`[友好能力] 医生 ${charId} 启用住院患者可离院标记`);
-
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'doctor_gw3')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.doctor_gw3`);
-    }
     return noGoodwillTargets();
   },
 };

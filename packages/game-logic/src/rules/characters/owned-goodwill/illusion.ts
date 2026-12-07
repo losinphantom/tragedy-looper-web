@@ -1,21 +1,20 @@
 import { ALL_LOCATIONS } from '../../../data/boardGraph';
 import {
   goodwillTargets,
+  goodwillNotUsed,
   noGoodwillTargets,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
-import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 import { getLocalAliveOthers, resolveTarget } from './local';
 
 export const illusionGoodwillHandlers: GoodwillHandlerRegistry = {
   illusion_gw3: ({ G, charId, selectedTargets }) => {
     const self = G.v1.characters[charId];
-    if (!self || !self.alive) return { targetedCharacterIds: [] };
+    if (!self || !self.alive) return goodwillNotUsed();
 
     const candidates = getLocalAliveOthers(G, charId);
     const target = resolveTarget('target', candidates, selectedTargets);
-    if (!target) return { targetedCharacterIds: [] };
+    if (!target) return goodwillNotUsed();
 
     // 移动目标位置
     const destCandidates = ALL_LOCATIONS.filter((loc: string) => loc !== self.locationId);
@@ -23,9 +22,6 @@ export const illusionGoodwillHandlers: GoodwillHandlerRegistry = {
 
     G.v1.characters[target].locationId = destination;
     G.publicLog.push(`📋 ${charId}（幻想）使用友好能力：${target} 移动至 ${destination}`);
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'illusion_gw3')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.illusion_gw3`);
-    }
     return goodwillTargets(target);
   },
   illusion_gw4: ({ G, charId }) => {

@@ -1,12 +1,5 @@
-import { CHARACTERS } from '@tragedy/domain';
 import type { TragedyGameState } from '../../../game';
 import { getEffectiveRoleId } from '../../ahrEffectiveRoles';
-
-export function isOncePerLoopCharacterGoodwillAbility(charId: string, abilityId: string): boolean {
-  const abilityDef = CHARACTERS[charId]?.goodwillAbilities.find(ability => ability.id === abilityId);
-  if (!abilityDef) return false;
-  return !!abilityDef.oncePerLoop;
-}
 
 /**
  * 不死身份列表（domain 层 RoleRecord.rules 中 summary 含"不死"的身份）

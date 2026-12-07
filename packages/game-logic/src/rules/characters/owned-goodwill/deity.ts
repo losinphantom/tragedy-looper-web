@@ -1,10 +1,9 @@
 import {
   noGoodwillTargets,
+  goodwillNotUsed,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { addToken, getToken } from '../../../utils/tokenHelpers';
-import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 import { resolveTarget } from './local';
 
 export const deityGoodwillHandlers: GoodwillHandlerRegistry = {
@@ -35,15 +34,11 @@ export const deityGoodwillHandlers: GoodwillHandlerRegistry = {
         G.publicLog.push(`📋 ${charId}（神灵）使用友好能力：无可公开的事件`);
       }
     }
-
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'deity_gw3')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.deity_gw3`);
-    }
     return noGoodwillTargets();
   },
   deity_gw5: ({ G, charId, selectedTargets }) => {
     const self = G.v1.characters[charId];
-    if (!self || !self.alive) return noGoodwillTargets();
+    if (!self || !self.alive) return goodwillNotUsed();
 
     const characterTargets = Object.entries(G.v1.characters)
       .filter(([id, ch]) => id !== charId && ch.locationId === self.locationId && ch.alive && getToken(ch, 'intrigue') > 0)
@@ -58,10 +53,6 @@ export const deityGoodwillHandlers: GoodwillHandlerRegistry = {
         addToken(location, 'intrigue', -1);
         G.publicLog.push(`📋 ${charId}（神灵）使用友好能力：${self.locationId} -1 密谋`);
       }
-    }
-
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'deity_gw5')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.deity_gw5`);
     }
     return noGoodwillTargets();
   },

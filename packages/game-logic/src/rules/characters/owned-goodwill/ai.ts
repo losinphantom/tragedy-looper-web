@@ -2,12 +2,11 @@ import { getIncidentById, projectOpenIncident } from '@tragedy/domain';
 import type { TargetSlot, TragedyGameState } from '../../../game';
 import {
   noGoodwillTargets,
+  goodwillNotUsed,
   type GoodwillHandlerRegistry,
 } from '../../../engine/goodwill/types';
 import { buildIncidentTargetSlots } from '../../../runtime/incidents';
 import { getProcessor, resolveTimingWindow } from '../../../ruleEngine';
-import { markWorldShiftThisDay } from '../../ahrWorldShift';
-import { isOncePerLoopCharacterGoodwillAbility } from './shared';
 
 type AiGoodwillIncidentChoice = {
   choiceId: string;
@@ -126,7 +125,7 @@ export const aiGoodwillHandlers: GoodwillHandlerRegistry = {
     const incidentChoice = resolveAiGoodwillIncidentChoice(G, selectedTargets);
     if (!incidentChoice) {
       G.publicLog.push(`📋 ${charId}（A.I.）使用友好能力：公开信息表中没有可模拟的事件`);
-      return noGoodwillTargets();
+      return goodwillNotUsed();
     }
 
     const targetSlots = buildIncidentTargetSlots(
@@ -156,9 +155,6 @@ export const aiGoodwillHandlers: GoodwillHandlerRegistry = {
     G.publicLog.push(`📋 ${charId}（A.I.）使用友好能力：模拟 ${incidentChoice.scheduledIncident.incidentId}`);
     if (!executed) {
       G.fullLog.push(`[友好能力] A.I. ${charId} 模拟 ${incidentChoice.scheduledIncident.incidentId}，但没有可执行现象`);
-    }
-    if (isOncePerLoopCharacterGoodwillAbility(charId, 'ai_gw3')) {
-      markWorldShiftThisDay(G, `goodwill:${charId}.ai_gw3`);
     }
     return noGoodwillTargets();
   },

@@ -60,6 +60,7 @@ export function executeGoodwillAbility(
     charId,
     abilityId,
     selectedTargets,
+    used: rawResult?.used !== false,
     targetedCharacterIds: result.targetedCharacterIds,
   });
   return followUp ? { ...result, followUp } : result;
