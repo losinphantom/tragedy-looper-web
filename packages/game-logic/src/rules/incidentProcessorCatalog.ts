@@ -22,7 +22,7 @@ import {
 import { getIncidentLocationId, getIncreasingUneaseTargets, getMissingPersonDestinationIds, getPossibleBlockadeLocationIds } from '../runtime/incidents';
 import { recordRevealedRole } from '../revealTracker';
 import { applyCharacterTokenDelta } from './ahrState';
-import { markWorldShiftThisDay } from './ahrWorldShift';
+import { isBackWorld, markWorldShiftThisDay } from './ahrWorldShift';
 import { getEffectiveRoleId, hasEffectiveRole } from './ahrEffectiveRoles';
 import { syncMidnightZoneExKeyPersons } from './mzExKeyPersons';
 import { hasLoopUsageFlag, killCharacter, ok } from './shared';
@@ -1306,35 +1306,25 @@ incidentProcessors.push(
       const culpritId = ctx.incident?.culpritId;
       if (!culpritId) return;
 
-      const wasFirstOccurrence = !ctx.G.v1.ahrSingularityOccurred;
-      ctx.G.v1.ahrSingularityOccurred = true;
-      const preIncidentGauge = Math.max(0, (ctx.G.v1.ex?.gauge ?? 0) - 1);
-      const wasBackWorld = !!ctx.G.v1.ex?.enabled && preIncidentGauge % 2 === 1;
+      const occurrenceId = ctx.incident?.occurrenceId;
+      const triggeredOccurrences = ctx.G.v1.ahrSingularityOccurrenceIds ??= [];
+      const wasFirstOccurrence = occurrenceId !== undefined && !triggeredOccurrences.includes(occurrenceId);
+      if (wasFirstOccurrence) triggeredOccurrences.push(occurrenceId);
 
-      if (!wasBackWorld) {
+      if (!isBackWorld(ctx.G)) {
+        // An actual first trigger also queues a Warp, but immediate defeat ends
+        // the loop before it can change the gauge or be publicly announced.
+        markWorldShiftThisDay(ctx.G, `incident:singularity:${culpritId}`);
         if (wasFirstOccurrence) {
           triggerProtagonistDeath(ctx.G, '奇点（表世界首次发生）');
-          ctx.G.fullLog.push(`[事件] 奇点：表世界首次发生，主人公死亡`);
-          return;
         }
-
-        markWorldShiftThisDay(ctx.G, `incident:singularity:${culpritId}`);
-        ctx.G.publicLog.push('🌀 奇点：发生世界移动');
-        ctx.G.fullLog.push(`[事件] 奇点：非首次表世界发生，记录当天 world shift`);
         return;
       }
 
-      const initialLocation = CHARACTERS[culpritId as keyof typeof CHARACTERS]?.startingLocations?.[0];
-      const initialIntrigue = initialLocation ? getToken(ctx.G.v1.locations[initialLocation], 'intrigue') : 0;
-      if (initialIntrigue >= 1) {
-        triggerProtagonistDeath(ctx.G, `奇点（里世界且 ${LOC_CN[initialLocation || ''] || initialLocation || '初始区域'} 有密谋）`);
-        ctx.G.fullLog.push(`[事件] 奇点：里世界且 ${cn(culpritId)} 初始区域密谋 >= 1，主人公死亡`);
-        return;
+      const initialLocation = CHARACTERS[culpritId]?.startingLocations?.[0];
+      if (initialLocation && getToken(ctx.G.v1.locations[initialLocation], 'intrigue') >= 1) {
+        triggerProtagonistDeath(ctx.G, `奇点（里世界且 ${LOC_CN[initialLocation] || initialLocation} 有密谋）`);
       }
-
-      markWorldShiftThisDay(ctx.G, `incident:singularity:${culpritId}`);
-      ctx.G.publicLog.push('🌀 奇点：发生世界移动');
-      ctx.G.fullLog.push(`[事件] 奇点：里世界且初始区域无密谋，记录当天 world shift`);
     },
   },
   {
