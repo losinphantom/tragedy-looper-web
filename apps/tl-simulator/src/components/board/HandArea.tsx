@@ -10,16 +10,16 @@ import {
   type PlayedCard,
 } from '@tragedy/game-logic';
 import { cn } from '../../lib/utils';
+import type { HandEntry } from './handSelection';
 
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export interface HandAreaProps {
-  myHand: string[];
-  handDeckIds?: string[];
+  handEntries: HandEntry[];
   spentDeckIds?: string[];
-  selectedHandCard: number | null;
-  setSelectedHandCard: (idx: number | null) => void;
+  selectedHandCard: string | null;
+  setSelectedHandCard: (key: string | null) => void;
   canPlayCards: boolean;
   cardsRemaining: number;
   maxCards: number;
@@ -297,7 +297,7 @@ const HandCardButton: React.FC<HandCardButtonProps> = ({
 // ── Component ────────────────────────────────────────────────────────────────
 
 export const HandArea: React.FC<HandAreaProps> = ({
-  myHand, handDeckIds, spentDeckIds, selectedHandCard, setSelectedHandCard,
+  handEntries, spentDeckIds, selectedHandCard, setSelectedHandCard,
   canPlayCards, cardsRemaining, maxCards, myPlayedCount,
   isManualPhase, isMastermind, phase, playerID, playedCards, readyPlayers,
   leaderMode, leaderTurnOrder, leaderTurnIndex,
@@ -309,15 +309,12 @@ export const HandArea: React.FC<HandAreaProps> = ({
 }) => {
   const [focusedCard, setFocusedCard] = React.useState<string>();
   const [browsedDeck, setBrowsedDeck] = React.useState<string | null>(null);
-  const decks = [...new Set(handDeckIds)];
+  const decks = [...new Set(handEntries.map(entry => entry.deckId))];
   const currentDeck = browsedDeck !== null && decks.includes(browsedDeck)
     ? browsedDeck : decks.find(deck => !spentDeckIds?.includes(deck)) ?? decks[0];
-  const handEntries = myHand.flatMap((card, idx) => {
-    const deckId = handDeckIds?.[idx];
-    return decks.length > 1 && deckId !== currentDeck ? [] : [{ card, idx, deckId, key: `${deckId}_${card}_${idx}` }];
-  });
-  const previewTarget = handEntries.find(entry => entry.idx === selectedHandCard)
-    ?? handEntries.find(entry => entry.key === focusedCard) ?? handEntries[0];
+  const visibleEntries = handEntries.filter(entry => entry.deckId === currentDeck);
+  const previewTarget = visibleEntries.find(entry => entry.key === selectedHandCard)
+    ?? visibleEntries.find(entry => entry.key === focusedCard) ?? visibleEntries[0];
   const deckLabels: Record<string, string> = { '1': '橙色', '2': '绿色', '3': '蓝色' };
   const isSpectator = playerID == null;
 
@@ -412,22 +409,22 @@ export const HandArea: React.FC<HandAreaProps> = ({
         <div className="tl-hand-scroll flex-1 flex flex-col items-center justify-end gap-1 pb-1">
           <Tooltip.Provider skipDelayDuration={80}>
             <div data-hand-drop-zone="true" className="flex gap-2 2xl:gap-3 items-end h-[120px] 2xl:h-[160px] relative">
-              {myHand.length > 0 ? (
-                handEntries.map(({ card, idx, deckId, key }) => {
-                  const isSelected = selectedHandCard === idx;
+              {visibleEntries.length > 0 ? (
+                visibleEntries.map(({ cardTemplateId, idx, deckId, key }) => {
+                  const isSelected = selectedHandCard === key;
                   const isPlayPhase = effectiveCanPlayCards && (!deckId || !spentDeckIds?.includes(deckId));
                   return (
                     <HandCardButton
                       key={key}
                       idx={idx}
-                      cardTemplateId={card}
+                      cardTemplateId={cardTemplateId}
                       isPlayPhase={isPlayPhase}
                       isSelected={isSelected}
                       isDragging={false}
                       playerID={deckId ?? playerID}
                       onFocusCard={() => setFocusedCard(key)}
                       isPreviewTarget={previewTarget?.key === key}
-                      onSelectToggle={() => { setFocusedCard(key); setSelectedHandCard(isSelected ? null : idx); }}
+                      onSelectToggle={() => { setFocusedCard(key); setSelectedHandCard(isSelected ? null : key); }}
                       onPreviewCard={onPreviewCard}
                     />
                   );
@@ -458,11 +455,11 @@ export const HandArea: React.FC<HandAreaProps> = ({
             )}
             {previewTarget && (
               <button type="button" className="tl-hand-inspect"
-                aria-label={`看牌：${getCardLabel(previewTarget.card)}`}
+                aria-label={`看牌：${getCardLabel(previewTarget.cardTemplateId)}`}
                 aria-haspopup="dialog"
                 onClick={event => {
                   event.currentTarget.focus({ preventScroll: true });
-                  onPreviewCard(previewTarget.card, previewTarget.deckId ?? playerID ?? undefined);
+                  onPreviewCard(previewTarget.cardTemplateId, previewTarget.deckId ?? playerID ?? undefined);
                 }}
               >看牌</button>
             )}

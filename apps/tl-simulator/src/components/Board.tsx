@@ -12,6 +12,7 @@ import { PHASE_LABELS, getCharLabel, CHARACTERS, getPlaymatImage, PLAYMAT_LOCATI
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
+import { getHandEntries } from './board/handSelection';
 import { SpentCardPiles } from './board/SpentCardPiles';
 import { LeaderCharacterChoiceControls } from './board/LeaderCharacterChoiceControls';
 // GoodwillPanel, IncidentPanel, ButterflyChoiceModal removed — now rendered inside InfoSidebar public tab
@@ -102,7 +103,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   } : undefined), [reviewFacts, resolvingDay, _realG.loopIndex, _realG.day]);
 
   const [cultistChoices, setCultistChoices] = useState<string[]>([]);
-  const [selectedHandCard, setSelectedHandCard] = useState<number | null>(null);
+  const [selectedHandCardKey, setSelectedHandCard] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'log' | 'public' | 'secret'>('public');
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [showReferenceSheet, setShowReferenceSheet] = useState(false);
@@ -133,17 +134,16 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const breakthrough = ctx.phase === 'incidents'
     ? _realG.v1.pendingInteractions.find(interaction => interaction.kind === 'breakthrough_choice')
     : undefined;
-  const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(G, viewerSeatId) : [];
-  const handEntries = handDeckIds.flatMap(deckId =>
-    (G.seatHands[deckId] || []).map(cardTemplateId => ({ deckId, cardTemplateId })));
-  const myHand = handEntries.map(entry => entry.cardTemplateId);
-  const separateDecks = viewerSeatId !== null && usesSeparateProtagonistDecks(G, viewerSeatId);
-  const spentDeckIds = new Set(G.v1.playedCards.map(card => card.playedFromDeck).filter(Boolean));
-
-  const phaseName = PHASE_LABELS[ctx.phase || ''] || ctx.phase || '';
-
   const canPlayCards = (isMastermind && ctx.phase === 'mastermind_plan') ||
                        (!isMastermind && ctx.phase === 'protagonist_plan');
+
+  const handState = canPlayCards ? _realG : G;
+  const handDeckIds = viewerSeatId ? getActionDeckIdsForSeat(handState, viewerSeatId) : [];
+  const handEntries = getHandEntries(handState.seatHands, handDeckIds);
+  const separateDecks = viewerSeatId !== null && usesSeparateProtagonistDecks(handState, viewerSeatId);
+  const spentDeckIds = new Set(handState.v1.playedCards.map(card => card.playedFromDeck).filter(Boolean));
+
+  const phaseName = PHASE_LABELS[ctx.phase || ''] || ctx.phase || '';
 
   const myPlayedCount = G.v1.playedCards.filter(
     c => c.playedBySeat === playerID
@@ -183,7 +183,12 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   });
 
   // ── Board-wide highlight computation (single source of truth) ──
-  const isCardPlayMode = canPlayCards && selectedHandCard !== null;
+  const selectedCard = canPlayCards ? handEntries.find(entry => entry.key === selectedHandCardKey
+    && (!separateDecks || !spentDeckIds.has(entry.deckId))) : undefined;
+  const isCardPlayMode = selectedCard !== undefined;
+  useEffect(() => {
+    if (selectedHandCardKey !== null && !isCardPlayMode) setSelectedHandCard(null);
+  }, [isCardPlayMode, selectedHandCardKey]);
   const prevCharsRef = useRef(G.v1.characters);
   const prevLocsRef = useRef(G.v1.locations);
   const [recentCharChanges, setRecentCharChanges] = useState<Set<string>>(new Set());
@@ -239,7 +244,6 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     return info;
   }, [G.v1.characters]);
 
-  const selectedCard = selectedHandCard === null ? undefined : handEntries[selectedHandCard];
   const cardTemplateId = selectedCard?.cardTemplateId;
   const cardDeckId = selectedCard?.deckId;
   const legalTargets = React.useMemo(() => {
@@ -338,12 +342,12 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
   // ── Handlers ──
   const handlePlayCard = (targetType: 'location' | 'character', targetId: string) => {
-    if (!isCardPlayMode || selectedHandCard === null || !selectedCard) return;
+    if (!selectedCard) return;
     const eligible = targetType === 'character' ? legalTargets.characters : legalTargets.locations;
     if (!eligible.has(targetId)) return;
 
     const { cardTemplateId, deckId } = selectedCard;
-    const handCardEl = document.querySelector(`[data-hand-idx="${selectedHandCard}"]`);
+    const handCardEl = document.querySelector(`[data-hand-idx="${selectedCard.idx}"]`);
     if (handCardEl) {
       pendingFlightRef.current = {
         rect: handCardEl.getBoundingClientRect(),
@@ -686,10 +690,9 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
         onPreview={(cardId, deckId) => setPreviewCard({ cardId, deckId })}
       />
       <HandArea
-        myHand={myHand}
-        handDeckIds={handEntries.map(entry => entry.deckId)}
+        handEntries={handEntries}
         spentDeckIds={separateDecks ? [...spentDeckIds].filter((id): id is string => !!id) : undefined}
-        selectedHandCard={selectedHandCard}
+        selectedHandCard={selectedCard?.key ?? null}
         setSelectedHandCard={setSelectedHandCard}
         canPlayCards={canPlayCards}
         cardsRemaining={cardsRemaining}
