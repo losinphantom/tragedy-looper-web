@@ -16,7 +16,7 @@ import { resolveMovementStack } from './movementComposer';
 import type { ActionCardRecord } from './cardRegistry';
 import type { Axis } from './movementComposer';
 import { CHARACTERS } from '@tragedy/domain';
-import { addToken } from '../utils/tokenHelpers';
+import { addToken, getToken, type TokenType } from '../utils/tokenHelpers';
 import { enforceAhrIllusionParanoiaLimit } from '../rules/ahrState';
 
 
@@ -230,6 +230,45 @@ function isRemovedFromBoard(G: TragedyGameState, characterId: string): boolean {
   return hasLoopUsageFlag(G, `__removed_from_board_${characterId}`);
 }
 
+const COUNTER_FIELDS: Record<string, TokenType | undefined> = {
+  unease: 'paranoia',
+  intrigue: 'intrigue',
+  goodwill: 'goodwill',
+  hope: 'hope',
+  despair: 'despair',
+};
+
+/** Apply one counter effect and return the actual delta for the public frame. */
+export function applyCounterEffect(G: TragedyGameState, effect: Extract<ResolutionEffect, { kind: 'counter' }>): number {
+  const field = COUNTER_FIELDS[effect.counter.replace(/_plus$|_minus$/, '')];
+  if (!field) return 0;
+
+  const char = G.v1.characters[effect.targetId];
+  const loc = G.v1.locations[effect.targetId];
+  if (char && isRemovedFromBoard(G, effect.targetId)) {
+    G.publicLog.push(`👻 ${cn(effect.targetId)} 已被移出版图，跳过指示物结算`);
+    return 0;
+  }
+  if (char && !char.alive) {
+    G.publicLog.push(`⚰️ ${cn(effect.targetId)} 已死亡，无法放置指示物`);
+    return 0;
+  }
+
+  const target = char ?? (field === 'intrigue' ? loc : undefined);
+  if (!target) return 0;
+  const before = getToken(target, field);
+  const delta = addToken(target, field, effect.delta) - before;
+  const label = char ? cn(effect.targetId) : locCn(effect.targetId);
+  const change = delta === 0 ? `${tokenCn(field)}无变化` : `${tokenCn(field)} ${delta > 0 ? '+' : ''}${delta}`;
+  G.publicLog.push(`📊 ${label} ${change}`);
+
+  // In AHR, either a Paranoia or a Despair placement can kill the Illusion.
+  if (char && (field === 'paranoia' || field === 'despair') && delta > 0) {
+    enforceAhrIllusionParanoiaLimit(G, effect.targetId);
+  }
+  return delta;
+}
+
 /**
  * Apply resolution effects to the game state automatically.
  * Logs each applied effect to G.publicLog for transparency.
@@ -274,41 +313,9 @@ export function applyEffects(G: TragedyGameState, effects: ResolutionEffect[]): 
         }
         break;
       }
-      case 'counter': {
-        const counterMap: Record<string, 'paranoia' | 'intrigue' | 'goodwill' | 'hope' | 'despair' | undefined> = {
-          'unease': 'paranoia',
-          'intrigue': 'intrigue',
-          'goodwill': 'goodwill',
-          'hope': 'hope',
-          'despair': 'despair',
-        };
-        // Extract the base counter name (e.g. 'unease_plus' → 'unease')
-        const baseName = eff.counter.replace(/_plus$|_minus$/, '');
-        const field = counterMap[baseName];
-
-        if (field) {
-          const char = G.v1.characters[eff.targetId];
-          const loc = G.v1.locations[eff.targetId];
-          // 死亡角色不接受指示物变更
-          if (char && isRemovedFromBoard(G, eff.targetId)) {
-            G.publicLog.push(`👻 ${cn(eff.targetId)} 已被移出版图，跳过指示物结算`);
-          } else if (char && !char.alive) {
-            G.publicLog.push(`⚰️ ${cn(eff.targetId)} 已死亡，无法放置指示物`);
-          } else if (char) {
-            addToken(char, field as any, eff.delta);
-            G.publicLog.push(`📊 ${cn(eff.targetId)} ${tokenCn(field)} ${eff.delta > 0 ? '+' : ''}${eff.delta}`);
-            // AHR 幻影：不安达到 3 时死亡（resolve_cards 路径）
-            // 十周年: despair 视作不安，放置后也需检查幻影上限
-            if ((field === 'paranoia' || field === 'despair') && eff.delta > 0) {
-              enforceAhrIllusionParanoiaLimit(G, eff.targetId);
-            }
-          } else if (loc && field === 'intrigue') {
-            addToken(loc, field as any, eff.delta);
-            G.publicLog.push(`📊 ${locCn(eff.targetId)} ${tokenCn(field)} ${eff.delta > 0 ? '+' : ''}${eff.delta}`);
-          }
-        }
+      case 'counter':
+        applyCounterEffect(G, eff);
         break;
-      }
       case 'forbidden':
         G.publicLog.push(`🚫 ${cn(eff.targetId) !== eff.targetId ? cn(eff.targetId) : locCn(eff.targetId)}: ${eff.reason}`);
         break;

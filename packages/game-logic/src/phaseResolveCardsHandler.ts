@@ -1,5 +1,5 @@
 import type { TragedyGameState } from './game';
-import { type PlayedCard, resolveAllCards, applyEffects, HOPE_PLUS_ONE, isProtagonistHopePlusOne } from './action-cards/cardResolver';
+import { type PlayedCard, resolveAllCards, applyEffects, applyCounterEffect, HOPE_PLUS_ONE, isProtagonistHopePlusOne } from './action-cards/cardResolver';
 import { getCard, getCardLabel } from './data/cardService';
 import { getCharacterLabel } from './data/translationService';
 import { PROTAGONIST_DECK_IDS } from './playerConfig';
@@ -54,10 +54,10 @@ function getTargetLabel(targetType: string, targetId: string): string {
     : `角色「${getCharacterLabel(targetId)}」`;
 }
 
-function getSourceLabel(card: Pick<PlayedCard, 'owner' | 'playedBySeat'>): string {
+function getSourceLabel(card: Pick<PlayedCard, 'owner' | 'playedBySeat' | 'playedFromDeck'>): string {
   if (card.owner === 'mastermind') return '剧作家';
-  const seatId = card.playedBySeat ?? '';
-  return PROTAGONIST_SOURCE_LABELS[seatId] ?? `主人公(${seatId || '?'})`;
+  const deckId = card.playedFromDeck ?? card.playedBySeat ?? '';
+  return PROTAGONIST_SOURCE_LABELS[deckId] ?? `主人公(${deckId || '?'})`;
 }
 
 function describePlayedCard(card: PlayedCard): string {
@@ -67,7 +67,7 @@ function describePlayedCard(card: PlayedCard): string {
 function formatCounterDelta(counter: string, delta: number): string {
   const baseCounter = counter.replace(/_plus$|_minus$/, '');
   const counterLabel = TOKEN_LABELS[baseCounter] ?? baseCounter;
-  return `${counterLabel} ${delta > 0 ? '+' : ''}${delta}`;
+  return delta === 0 ? `${counterLabel}无变化` : `${counterLabel} ${delta > 0 ? '+' : ''}${delta}`;
 }
 
 function buildResolveEffectLogLine(args: {
@@ -296,7 +296,10 @@ function emitResolveFrames(
       continue;
     }
 
-    applyEffects(G, [effect]);
+    const applied = effect.kind === 'counter'
+      ? { ...effect, delta: applyCounterEffect(G, effect) }
+      : effect;
+    if (effect.kind !== 'counter') applyEffects(G, [effect]);
     const card = effect.cardId && revealedById.get(effect.cardId);
     if (!card) continue;
     const targetType = card.targetType;
@@ -304,17 +307,17 @@ function emitResolveFrames(
     const cards = [card];
     reportedTargets.add(targetKey);
     appendResolveFact(G, flowId, 'resolve-effect', {
-      publicLog: [buildResolveEffectLogLine({ targetType, targetId, effect, sourceCards: cards })],
+      publicLog: [buildResolveEffectLogLine({ targetType, targetId, effect: applied, sourceCards: cards })],
       eventLogs: [{
         type: 'resolve_effect',
         payload: toCompatibilityPayload({
           targetKey, targetType, targetId, cardIds: [card.id], cards,
           effects: [{
-            kind: effect.kind,
+            kind: applied.kind,
             cardId: card.id,
-            ...(effect.kind === 'counter'
-              ? { counter: effect.counter, delta: effect.delta }
-              : { reason: effect.reason }),
+            ...(applied.kind === 'counter'
+              ? { counter: applied.counter, delta: applied.delta }
+              : { reason: applied.reason }),
           }],
         }),
       }],

@@ -112,7 +112,7 @@ export function summarizeEffects(payload: any): string {
     .map((effect: any) => {
       const counterKey = normalizeCounter(effect.counter);
       const counterLabel = COUNTER_LABELS[counterKey] || counterKey || '数值';
-      return `${counterLabel}${formatDelta(effect.delta)}`;
+      return effect.delta === 0 ? `${counterLabel}无变化` : `${counterLabel}${formatDelta(effect.delta)}`;
     });
 
   if (counterParts.length > 0) {

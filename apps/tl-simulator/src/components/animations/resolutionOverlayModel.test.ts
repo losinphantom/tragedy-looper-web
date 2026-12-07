@@ -40,6 +40,7 @@ describe('resolutionOverlayModel', () => {
   });
 
   it.each([
+    ['unease', '不安无变化', 0],
     ['hope', '希望+1', 1],
     ['despair', '绝望+1', 1],
     ['despair_minus', '绝望-1', -1],
