@@ -3,11 +3,12 @@ import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 're
 import { SERVER_URL } from '../config';
 import type { BoardProps } from 'boardgame.io/react';
 import type { TragedyGameState } from '../game/game';
+import { CharacterPreview } from './board/CharacterPreview';
 import { CardPreview } from './board/CardPreview';
 import { ReferenceSheetModal } from './ReferenceSheetModal';
 import { ScriptSelectorScreen } from './ScriptSelectorScreen';
 import { LobbyWaitScreen } from './LobbyWaitScreen';
-import { PHASE_LABELS, getCharImageSrc, getCharLabel, CHARACTERS, getPlaymatImage, PLAYMAT_LOCATION_IDS } from './board/boardHelpers';
+import { PHASE_LABELS, getCharLabel, CHARACTERS, getPlaymatImage, PLAYMAT_LOCATION_IDS } from './board/boardHelpers';
 import { LocationPanel } from './board/LocationPanel';
 import { InfoSidebar } from './board/InfoSidebar';
 import { HandArea } from './board/HandArea';
@@ -102,16 +103,12 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
   const [selectedHandCard, setSelectedHandCard] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'log' | 'public' | 'secret'>('public');
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
-  const [focusCharId, setFocusCharId] = useState<string | null>(null);
   const [showReferenceSheet, setShowReferenceSheet] = useState(false);
   const [referenceSheetDrawingData, setReferenceSheetDrawingData] = useState<string | null>(null);
   const [showMastermindConsole, setShowMastermindConsole] = useState(false);
   const [roomPlayers, setRoomPlayers] = useState<{ id: number; name?: string; isConnected?: boolean }[]>([]);
   const logEndRef = useRef<HTMLDivElement>(null);
 
-  // ── Drag-to-Move State ──
-  const [draggingCharId, setDraggingCharId] = useState<string | null>(null);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [previewCard, setPreviewCard] = useState<{ cardId: string; deckId?: string } | null>(null);
   const [flyingCards, setFlyingCards] = useState<FlyingCardData[]>([]);
   const pendingFlightRef = useRef<{ rect: DOMRect, templateId: string } | null>(null);
@@ -360,27 +357,6 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     setFlyingCards(prev => prev.filter(fc => fc.id !== id));
   };
 
-  const handleLongPressStart = (charId: string) => {
-    longPressTimerRef.current = setTimeout(() => {
-      setDraggingCharId(charId);
-      setFocusCharId(null);
-    }, 400);
-  };
-
-  const handleLongPressEnd = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  };
-
-  const handleDropOnLocation = (locId: string) => {
-    if (draggingCharId) {
-      moves.moveCharacter(draggingCharId, locId);
-      setDraggingCharId(null);
-    }
-  };
-
   const closeRoom = async () => {
     if (!matchID) return;
     if (!confirm('确定要关闭并删除此房间吗？')) return;
@@ -555,7 +531,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
       </header>
 
       <div className="tl-table-content relative z-10">
-        <main className="tl-felt" onClick={() => setFocusCharId(null)}>
+        <main className="tl-felt">
           <div className="tl-four-locations">
             {PLAYMAT_LOCATION_IDS.map((locId) => (
               <LocationPanel
@@ -567,21 +543,14 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
                 locationIntrigue={G.v1.locations[locId]?.tokens?.intrigue || 0}
                 playedCards={G.v1.playedCards}
                 tableOutcome={tableOutcome}
-                focusCharId={focusCharId}
-                draggingCharId={draggingCharId}
                 isMastermind={isMastermind}
                 isCardPlayMode={isCardPlayMode}
                 onClickLocation={() => handlePlayCard('location', locId)}
                 onClickCharacter={(charId) => handlePlayCard('character', charId)}
-                onFocusChar={setFocusCharId}
-                onViewChar={(charId) => { setSelectedCharId(charId); setFocusCharId(null); }}
-                onKillChar={(charId) => moves.killCharacter(charId)}
+                onViewChar={setSelectedCharId}
                 onModifyToken={(charId, token, delta) => moves.modifyToken(charId, token, delta)}
                 onModifyExCard={(charId, delta) => moves.modifyExCard(charId, delta)}
                 onModifyLocationToken={(locId, token, delta) => moves.modifyLocationToken(locId, token, delta)}
-                onLongPressStart={handleLongPressStart}
-                onLongPressEnd={handleLongPressEnd}
-                onDropOnLocation={handleDropOnLocation}
                 playerID={viewerSeatId}
                 phase={ctx.phase || ''}
                 onRecallCard={(cardId) => moves.recallCard(cardId)}
@@ -761,25 +730,19 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
 
       {reviewOpen && <TableReview days={reviewDays} onClose={() => setReviewOpen(false)} />}
 
-      {/* Character Preview Overlay */}
-      {selectedCharId && (
-        <div
-          className="fixed inset-0 flex items-center justify-center z-[200] bg-black/50 backdrop-blur-sm cursor-pointer"
-          onClick={() => setSelectedCharId(null)}
-        >
-          <div className="relative" onClick={(e) => e.stopPropagation()}>
-            <div className="w-[420px] h-[600px] rounded-2xl overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.9),0_0_30px_rgba(100,100,255,0.15)] border-2 border-slate-400/60 bg-slate-950">
-              <img
-                src={getCharImageSrc(selectedCharId)}
-                alt={selectedCharId}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur-md px-6 py-2 rounded-xl border border-slate-600/50 shadow-2xl whitespace-nowrap">
-              <span className="text-lg font-black text-slate-100 tracking-widest">{getCharLabel(selectedCharId)}</span>
-            </div>
-          </div>
-        </div>
+      {selectedCharId && G.v1.characters[selectedCharId] && (
+        <CharacterPreview
+          key={selectedCharId}
+          characterId={selectedCharId}
+          locationId={G.v1.characters[selectedCharId].locationId}
+          alive={G.v1.characters[selectedCharId].alive}
+          onClose={() => setSelectedCharId(null)}
+          manualActions={isMastermind && !isCardPlayMode && !currentAnimation ? {
+            scope: `${ctx.turn}:${ctx.phase}:${_realG.loopIndex}:${_realG.day}`,
+            move: locId => { moves.moveCharacter(selectedCharId, locId); setSelectedCharId(null); },
+            toggleLife: () => { moves.killCharacter(selectedCharId); setSelectedCharId(null); },
+          } : undefined}
+        />
       )}
 
       {/* Module Reference Sheet */}

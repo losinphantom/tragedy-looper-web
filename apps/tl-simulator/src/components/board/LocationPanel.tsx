@@ -1,6 +1,5 @@
 import React from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { LOCATION_LABELS_MAP } from './boardHelpers';
 import { CharacterCard } from './CharacterCard';
 import type { PlayedCard, CharacterState } from '@tragedy/game-logic';
 import type { HighlightSemantic } from './runtimeInteractionView';
@@ -17,23 +16,16 @@ export interface LocationPanelProps {
   locationIntrigue: number;
   playedCards: PlayedCard[];
   tableOutcome?: TableOutcome;
-  focusCharId: string | null;
-  draggingCharId: string | null;
   isMastermind: boolean;
   isCardPlayMode: boolean; // canPlayCards && selectedHandCard !== null
   playerID: string | null;
   phase: string;
   onClickLocation: () => void;
   onClickCharacter: (charId: string) => void;
-  onFocusChar: (charId: string | null) => void;
   onViewChar: (charId: string) => void;
-  onKillChar: (charId: string) => void;
   onModifyToken: (charId: string, token: string, delta: number) => void;
   onModifyExCard?: (charId: string, delta: number) => void;
   onModifyLocationToken: (locId: string, token: string, delta: number) => void;
-  onLongPressStart: (charId: string) => void;
-  onLongPressEnd: () => void;
-  onDropOnLocation: (locId: string) => void;
   onRecallCard: (playedCardId: string) => void;
   onPreviewCard: (cardTemplateId: string, deckId?: string) => void;
   flyingCardIds?: Set<string>;
@@ -47,12 +39,10 @@ export interface LocationPanelProps {
 export const LocationPanel: React.FC<LocationPanelProps> = ({
   locId, locNameCn, playmatImage,
   characters, locationIntrigue, playedCards, tableOutcome,
-  focusCharId, draggingCharId, isMastermind, isCardPlayMode,
+  isMastermind, isCardPlayMode,
   playerID, phase,
-  onClickLocation, onClickCharacter, onFocusChar,
-  onViewChar, onKillChar,
+  onClickLocation, onClickCharacter, onViewChar,
   onModifyToken, onModifyExCard, onModifyLocationToken,
-  onLongPressStart, onLongPressEnd, onDropOnLocation,
   onRecallCard, onPreviewCard, flyingCardIds,
   highlightSemantic = 'none', characterHighlights = {},
   hiddenCharacterId = null,
@@ -152,24 +142,13 @@ export const LocationPanel: React.FC<LocationPanelProps> = ({
               tableOutcome={tableOutcome?.targetType === 'character' && tableOutcome.targetId === charId
                 ? tableOutcome : undefined}
               onPreviewCard={onPreviewCard}
-              isFocused={focusCharId === charId}
-              isDragging={draggingCharId === charId}
               isMastermind={isMastermind}
               isCardPlayMode={isCardPlayMode}
-              onClickCard={(e) => {
-                e.stopPropagation();
-                if (draggingCharId) return;
-                if (isCardPlayMode) {
-                  if (characterHighlights[charId] === 'legal-target') onClickCharacter(charId);
-                } else {
-                  onFocusChar(focusCharId === charId ? null : charId);
-                }
+              onClickCard={(event) => {
+                event.stopPropagation();
+                if (isCardPlayMode && characterHighlights[charId] === 'legal-target') onClickCharacter(charId);
               }}
-              onPointerDown={(e) => { e.stopPropagation(); if (!isCardPlayMode) onLongPressStart(charId); }}
-              onPointerUp={onLongPressEnd}
-              onPointerLeave={onLongPressEnd}
               onViewChar={onViewChar}
-              onKillChar={onKillChar}
               onModifyToken={onModifyToken}
               onModifyExCard={onModifyExCard}
               flyingCardIds={flyingCardIds}
@@ -179,17 +158,6 @@ export const LocationPanel: React.FC<LocationPanelProps> = ({
             />
           ))}
 
-          {/* Drag drop-zone overlay */}
-          {draggingCharId && characters[draggingCharId]?.locationId !== locId && (
-            <button
-              onClick={() => onDropOnLocation(locId)}
-              className="absolute inset-0 z-[200] bg-emerald-500/20 border-2 border-dashed border-emerald-400 rounded-xl flex items-center justify-center backdrop-blur-[1px] animate-pulse cursor-pointer hover:bg-emerald-500/30 transition-colors"
-            >
-              <span className="text-emerald-300 font-black text-lg tracking-widest drop-shadow-[0_0_10px_rgba(16,185,129,0.8)]">
-                ⬇ 移动到{LOCATION_LABELS_MAP[locId]}
-              </span>
-            </button>
-          )}
         </div>
 
         <div className="tl-location-cards pointer-events-auto">

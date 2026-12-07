@@ -166,3 +166,29 @@
 .tl-hand-scroll [data-hand-idx]:focus-visible, .tl-hand-inspect:focus-visible,
 .tl-card-preview button:focus-visible { outline: 2px solid #ffe5aa; outline-offset: -3px; }
 .tl-card-preview { width: min(420px, calc(100% - 20px)); }
+
+/* Tap the portrait itself; its token counters and a selected hand card keep their own actions. */
+.tl-portrait-open {
+  position: absolute; inset: 0; z-index: 15; width: 100%;
+  cursor: zoom-in; border-radius: 6px 6px 0 0;
+}
+.tl-portrait-open:hover, .tl-portrait-open:focus-visible {
+  outline: 2px solid #e5c482; outline-offset: -2px;
+}
+.tl-portrait-preview[open] {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(690px, calc(100dvh - 24px));
+}
+.tl-portrait-preview .tl-review-preview { min-height: 0; padding: 8px; }
+.tl-portrait-preview .tl-review-preview img {
+  width: 100%; height: 100%; max-height: none; margin: 0; object-fit: contain;
+}
+.tl-portrait-actions {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px;
+  border-top: 1px solid #6a583c;
+}
+.tl-portrait-actions button {
+  min-height: 44px; padding: 4px 8px; color: #ffe5aa; background: #27231c;
+  border: 1px solid #8f7950; border-radius: 5px; font-size: .875rem; font-weight: 700;
+}
+.tl-portrait-actions button:hover, .tl-portrait-actions button:focus-visible { background: #443626; }

@@ -23,16 +23,10 @@ export interface CharacterCardProps {
   playedCards: PlayedCard[];
   tableOutcome?: TableOutcome;
   onPreviewCard?: (id: string, deckId?: string) => void;
-  isFocused: boolean;
-  isDragging: boolean;
   isMastermind: boolean;
   isCardPlayMode: boolean;
   onClickCard: (e: React.MouseEvent) => void;
-  onPointerDown: (e: React.PointerEvent) => void;
-  onPointerUp: () => void;
-  onPointerLeave: () => void;
   onViewChar: (charId: string) => void;
-  onKillChar: (charId: string) => void;
   onModifyToken: (charId: string, token: string, delta: number) => void;
   onModifyExCard?: (charId: string, delta: number) => void;
   flyingCardIds?: Set<string>;
@@ -45,9 +39,8 @@ export interface CharacterCardProps {
 
 export const CharacterCard: React.FC<CharacterCardProps> = ({
   charId, char, cardW, cardH, tokenBarH, nameFs, tokenFs,
-  playedCards, tableOutcome, onPreviewCard, isFocused, isDragging, isMastermind, isCardPlayMode,
-  onClickCard, onPointerDown, onPointerUp, onPointerLeave,
-  onViewChar, onKillChar, onModifyToken, onModifyExCard, flyingCardIds,
+  playedCards, tableOutcome, onPreviewCard, isMastermind, isCardPlayMode,
+  onClickCard, onViewChar, onModifyToken, onModifyExCard, flyingCardIds,
   highlightSemantic = 'none',
   isGhosted = false,
 }) => {
@@ -185,15 +178,11 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
       className={cn(
         'tl-character relative group/char transition-all',
         isCardPlayTarget ? 'cursor-crosshair' : '',
-        isFocused ? 'z-[100]' : 'z-30 hover:z-40',
-        isDragging ? 'opacity-50 scale-95' : '',
+        'z-30 hover:z-40',
         isGhosted ? 'opacity-0 pointer-events-none' : '',
         isOver && isCardPlayTarget ? 'scale-[1.03]' : '',
       )}
       onClick={onClickCard}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerLeave={onPointerLeave}
     >
       {/* Falling hearts particle effect */}
       {isGoodwillReady && (
@@ -288,6 +277,22 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           </span>
         </div>
 
+        {!isCardPlayMode && (
+          <button
+            type="button"
+            className="tl-portrait-open"
+            aria-label={`查看${getCharLabel(charId)}`}
+            aria-haspopup="dialog"
+            title="查看大图"
+            style={{ bottom: tokenBarH }}
+            onClick={event => {
+              event.stopPropagation();
+              event.currentTarget.focus({ preventScroll: true });
+              onViewChar(charId);
+            }}
+          />
+        )}
+
         {/* Token Counters — Paranoia shows current/threshold */}
         <div className="relative w-full flex z-20 mt-auto bg-obsidian-900 border-t border-slate-700/50 rounded-b-[7px] overflow-hidden" style={{ height: tokenBarH }}>
           {/* Paranoia (不安) */}
@@ -327,35 +332,6 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
         onPreview={onPreviewCard}
       />
 
-      {/* ── Focused Action Buttons ── */}
-      {!isCardPlayMode && isFocused && (
-        <div className="absolute inset-0 pointer-events-none animate-in fade-in zoom-in duration-200">
-          {/* View Button */}
-          <button
-            onClick={(e) => { e.stopPropagation(); onViewChar(charId); }}
-            className="pointer-events-auto absolute -right-5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-500 border-2 border-blue-300/50 shadow-[0_0_15px_rgba(37,99,235,0.8)] flex items-center justify-center text-white text-sm hover:scale-110 z-50 transition-all"
-            title="查看大图"
-          >🔍</button>
-
-          {/* Kill/Revive Button */}
-          {isMastermind && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onKillChar(charId); }}
-              className={`pointer-events-auto absolute -top-4 -right-4 w-8 h-8 rounded-full border-2 shadow-[0_0_15px_rgba(0,0,0,0.8)] flex items-center justify-center text-sm hover:scale-110 z-50 transition-all ${char.alive ? 'bg-red-700 hover:bg-red-600 border-red-400/50 text-white' : 'bg-green-700 hover:bg-green-600 border-green-400/50 text-white'}`}
-              title={char.alive ? '杀死' : '复活'}
-            >{char.alive ? '💀' : '💚'}</button>
-          )}
-
-          {/* Move hint */}
-          {isMastermind && (
-            <div className="pointer-events-none absolute -top-3 -left-3 z-50">
-              <div className="w-7 h-7 rounded-full bg-emerald-700/80 border border-emerald-400/40 shadow-[0_0_10px_rgba(16,185,129,0.5)] flex items-center justify-center text-white text-[10px]" title="长按拖拽移动">
-                🚶
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 };
