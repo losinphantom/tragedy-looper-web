@@ -30,7 +30,6 @@ export const PublicInteractionPanels: React.FC<PublicInteractionPanelsProps> = (
   interactionMoves,
 }) => {
   const [gwTargets, setGwTargets] = useState<SidebarTargetSelections>({});
-  const [incTargets, setIncTargets] = useState<SidebarTargetSelections>({});
   const [bfToken, setBfToken] = useState<'goodwill' | 'paranoia' | 'intrigue' | null>(null);
   const [loopResultReasonId, setLoopResultReasonId] = useState<string | null>(null);
   const [loopResultOutcomeId, setLoopResultOutcomeId] = useState<string | null>(null);
@@ -79,8 +78,6 @@ export const PublicInteractionPanels: React.FC<PublicInteractionPanelsProps> = (
         incidentPanel={incidentPanel}
         butterflyPanel={butterflyPanel}
         isMastermind={isMastermind}
-        incTargets={incTargets}
-        setIncTargets={setIncTargets}
         bfToken={bfToken}
         setBfToken={setBfToken}
         interactionMoves={interactionMoves}

@@ -156,6 +156,11 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
     pendingInteractions: G.v1.pendingInteractions || [],
     activeInteractionId: G.v1.activeInteractionId || null,
   });
+  // Incident choices must not inherit the pending interactions in an animation's old board snapshot.
+  const liveIncidentPanel = useMemo(() => getBoardInteractionState(ctx.phase || '', {
+    pendingInteractions: _realG.v1.pendingInteractions || [],
+    activeInteractionId: _realG.v1.activeInteractionId || null,
+  }).incidentPanel, [ctx.phase, _realG.v1.pendingInteractions, _realG.v1.activeInteractionId]);
   const isManualPhase = interactionState.isManualPhase;
   const hasBlockingRuntimeInteraction = (G.v1.pendingInteractions || []).some(
     (interaction) => interaction.blocking && interaction.kind !== 'time_spiral_discussion',
@@ -618,7 +623,7 @@ const InnerBoard: React.FC<BoardProps<TragedyGameState>> = ({ G: _realG, ctx, mo
               ? getGoodwillNinjaClaimChoices(_realG, interactionState.goodwillPanel.currentDeclaration)
               : undefined,
           }}
-          incidentPanel={lightOfHope ? { visible: false, entries: [] } : interactionState.incidentPanel}
+          incidentPanel={lightOfHope ? { visible: false, entries: [] } : liveIncidentPanel}
           butterflyPanel={interactionState.butterflyChoicePanel}
           loopResultPanel={interactionState.loopResultPanel}
           interactionMoves={{

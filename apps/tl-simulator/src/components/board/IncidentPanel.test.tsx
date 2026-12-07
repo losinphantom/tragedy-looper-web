@@ -26,8 +26,6 @@ function renderPanels(targets: string[]) {
       incidentPanel={panel}
       butterflyPanel={{ visible: false, interaction: null }}
       isMastermind
-      incTargets={{}}
-      setIncTargets={noop}
       bfToken={null}
       setBfToken={noop}
       interactionMoves={{
@@ -46,6 +44,7 @@ it('allows adjudicating a triggered murder with no legal target in both layouts'
 });
 
 it('still requires picking a victim when there is a legal target', () => {
+  expect(renderPanels(['girl_student'])[1]).toContain('aria-pressed="false"');
   for (const markup of renderPanels(['girl_student'])) {
     expect(markup).toMatch(/<button[^>]*\bdisabled=""[^>]*>触发<\/button>/);
   }
