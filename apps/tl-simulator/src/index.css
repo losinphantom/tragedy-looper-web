@@ -192,3 +192,11 @@
   border: 1px solid #8f7950; border-radius: 5px; font-size: .875rem; font-weight: 700;
 }
 .tl-portrait-actions button:hover, .tl-portrait-actions button:focus-visible { background: #443626; }
+
+.tl-preview-controls { display: flex; flex-direction: row-reverse; gap: 6px; }
+.tl-portrait-zoom { display: none; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .tl-portrait-zoom { display: block; }
+  .tl-portrait-preview .tl-review-preview[data-portrait-enlarged] { overflow-y: auto; }
+  .tl-portrait-preview .tl-review-preview[data-portrait-enlarged] img { height: auto; }
+}
