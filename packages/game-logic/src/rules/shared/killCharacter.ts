@@ -110,7 +110,8 @@ export function triggerAhrEvangelistDeath(ctx: RuleContext, deadCharId: string):
     .sort();
   const targetId = targetIds[0];
   if (!targetId) return;
-  if (ctx.G.v1.settings.autoResolve) {
+  const duringIncident = ctx.timing === 'incident_resolve';
+  if (ctx.G.v1.settings.autoResolve && !duringIncident) {
     addToken(ctx.G.v1.characters[targetId], 'despair', 1);
     ctx.G.fullLog.push(`[身份能力] 布道者 ${cn(deadCharId)} 死亡时，为 ${cn(targetId)} 放置了 1 绝望`);
     markWorldShiftThisDay(ctx.G, `role:${deadCharId}.ahr_evangelist_death_despair_and_world_shift`);
@@ -124,8 +125,8 @@ export function triggerAhrEvangelistDeath(ctx: RuleContext, deadCharId: string):
     id: pendingId,
     ruleId: 'ahr_evangelist_death_despair_and_world_shift',
     characterId: deadCharId,
-    mandatory: false,
-    description: '布道者死亡后：可以进行世界移动',
+    mandatory: duringIncident,
+    description: duringIncident ? '布道者死亡：放置 1 绝望，可选择世界移动' : '布道者死亡后：可以进行世界移动',
     targetSlots: [
       {
         slotId: 'target',
@@ -145,7 +146,7 @@ export function triggerAhrEvangelistDeath(ctx: RuleContext, deadCharId: string):
     ],
   });
 
-  const phase = ctx.timing === 'incident_resolve' ? 'incidents' : ctx.timing;
+  const phase = duringIncident ? 'incidents' : ctx.timing;
   syncPendingInteractionsFromLegacyState(ctx.G, phase);
 }
 

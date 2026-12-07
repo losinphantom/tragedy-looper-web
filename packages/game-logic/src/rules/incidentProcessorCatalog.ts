@@ -1412,7 +1412,7 @@ incidentProcessors.push(
       if (!ctx.incident) return ok(false);
       const culpritId = ctx.incident.culpritId;
       if (!isAliveOnBoard(ctx, culpritId)) return ok(false, '当事人已死亡');
-      return ok(true, '遗言：当事人死亡，并在下轮轮回开始时给予主人公希望');
+      return ok(true, '遗言：当事人死亡，下轮轮回开始时主人公获得「希望+1」行动牌');
     },
     execute(ctx) {
       if (shouldSkipIncidentByImmunity(ctx) || shouldSkipIncidentByRemoval(ctx)) return;
@@ -1420,13 +1420,13 @@ incidentProcessors.push(
       if (!culpritId) return;
 
       const deaths: string[] = [];
-      if (killCharacter(ctx, culpritId, INCIDENT_KILL_OPTIONS)) {
+      if (killCharacter(ctx, culpritId, { ...INCIDENT_KILL_OPTIONS, applyEvangelistDeath: true })) {
         deaths.push(culpritId);
       }
       applyIncidentDeathLinks(ctx, deaths);
       ctx.G.v1.loopState.lastWillHopeNextLoop = true;
-      ctx.G.publicLog.push('🕊️ 遗言：下轮轮回开始时，主人公将获得 1 希望');
-      ctx.G.fullLog.push(`[事件] 遗言：${cn(culpritId)} 死亡，并记录下轮主人公 hope +1`);
+      ctx.G.publicLog.push('🕊️ 遗言：下轮轮回开始时，主人公将「希望+1」加入手牌');
+      ctx.G.fullLog.push(`[事件] 遗言：${cn(culpritId)} 死亡，并记录下轮主人公获得「希望+1」行动牌`);
     },
   },
   {

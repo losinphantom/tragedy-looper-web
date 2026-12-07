@@ -107,7 +107,8 @@ describe('phases — onBegin hooks', () => {
       const events = { endPhase: vi.fn() };
       (phases.loop_setup.onBegin as any)({ G, events });
 
-      expect(getToken(G.v1.protagonists, 'hope')).toBe(1);
+      for (const deckId of ['1', '2', '3']) expect(G.seatHands[deckId]).toContain('protagonist_hope_plus_1');
+      expect(G.seatHands['0']).not.toContain('protagonist_hope_plus_1');
       expect(G.v1.loopState.lastWillHopeNextLoop).toBe(false);
     });
   });

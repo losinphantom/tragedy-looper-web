@@ -30,7 +30,7 @@ import type { TragedyGameState } from './game';
 import { buildMastermindDeck, buildProtagonistDeck } from './data/cardService';
 import { getProtagonistSeats, PROTAGONIST_DECK_IDS } from './playerConfig';
 import { CHARACTERS, getTragedySetById } from '@tragedy/domain';
-import { addToken, clearAllTokens, createEmptyTokenBag } from './utils/tokenHelpers';
+import { clearAllTokens, createEmptyTokenBag } from './utils/tokenHelpers';
 import { getCharacterLabel, getLocalizedTerm } from './data/translationService';
 import { autoResolve } from './engine/autoResolve';
 import { manualPrompt } from './engine/manualFallback';
@@ -187,12 +187,12 @@ export const phases: Record<string, PhaseConfig<TragedyGameState>> = {
       resetExForNewLoop(G);
       syncMidnightZoneExKeyPersons(G);
       runModuleLifecycle(G, 'loop_setup');
-      if (G.v1.loopState.lastWillHopeNextLoop) {
-        addToken(G.v1.protagonists, 'hope', 1);
-        G.v1.loopState.lastWillHopeNextLoop = false;
-        G.publicLog.push('🕊️ 遗言：主人公在本轮开始时获得 1 希望');
-      }
       resetAllHands(G);
+      if (G.v1.loopState.lastWillHopeNextLoop) {
+        for (const deckId of PROTAGONIST_DECK_IDS) G.seatHands[deckId].push('protagonist_hope_plus_1');
+        G.v1.loopState.lastWillHopeNextLoop = false;
+        G.publicLog.push('🕊️ 遗言：主人公在本轮开始时将「希望+1」加入手牌');
+      }
       G.v1.playedCards = [];
       G.v1.loopLost = false;
       G.v1.readyToAdvance = false;

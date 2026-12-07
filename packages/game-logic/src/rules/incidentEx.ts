@@ -50,8 +50,10 @@ function getIncidentExDelta(incidentId: string, isBlackCatCulprit: boolean): num
 }
 
 export function applyIncidentExDelta(G: TragedyGameState, incidentId: string, culpritId?: string): number {
-  // Weird Mythology has no occurrence bonus. Effects such as Discovery supply their own Ex.
-  if (G.scriptOpen?.tragedySetId === 'weird_mythology') return 0;
+  // Discovery supplies its own Ex in Weird Mythology. Another Horizon
+  // Revised changes the gauge via a Warp at Day End, never just for an incident.
+  const setId = G.scriptOpen?.tragedySetId;
+  if (setId === 'weird_mythology' || setId === 'another_horizon_revised') return 0;
   const ex = ensureExState(G);
   if (!ex.enabled) return 0;
 

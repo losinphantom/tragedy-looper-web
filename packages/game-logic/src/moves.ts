@@ -2027,33 +2027,6 @@ const confirmAbility: Move<TragedyGameState> = (
     }
     if (selectedTargets?.worldShiftChoice === 'shift') {
       markWorldShiftThisDay(G, `role:${ability.characterId}.ahr_evangelist_death_despair_and_world_shift`);
-      appendMoveResolutionFact({
-        G,
-        sourceId: 'confirmAbility',
-        flowId,
-        phase: ctx.phase || undefined,
-        phaseStep: 'confirm-ability-world-shift',
-        outcome: 'world_shift_applied',
-        summary: '🌗 世界线发生了波动',
-        visibility: createPublicTimelineVisibility(),
-        compatibility: {
-          publicLog: ['🌗 世界线发生了波动'],
-        },
-      });
-    } else {
-      appendMoveResolutionFact({
-        G,
-        sourceId: 'confirmAbility',
-        flowId,
-        phase: ctx.phase || undefined,
-        phaseStep: 'confirm-ability-world-stable',
-        outcome: 'world_shift_skipped',
-        summary: '🌗 世界线保持不变',
-        visibility: createPublicTimelineVisibility(),
-        compatibility: {
-          publicLog: ['🌗 世界线保持不变'],
-        },
-      });
     }
     appendMoveResolutionFact({
       G,
@@ -2333,6 +2306,11 @@ function finalizePendingAbilityResolution(
 ): void {
   if (ctxPhase === 'mastermind_abilities' || ctxPhase === 'day_end') {
     updateAbilityPhase(G, ctxPhase);
+    return;
+  }
+
+  if (ctxPhase === 'incidents') {
+    syncPendingInteractionsFromLegacyState(G, ctxPhase);
     return;
   }
 
@@ -3083,6 +3061,12 @@ const skipAllAbilities: Move<TragedyGameState> = (
   clearPendingInteractions(G);
 };
 
+function hasPendingIncidentDeathRuling(G: TragedyGameState): boolean {
+  return G.v1.pendingAbilities.some(ability =>
+    ability.mandatory && ability.ruleId === 'ahr_evangelist_death_despair_and_world_shift',
+  );
+}
+
 // ── resolveIncident: 剧作家裁定一个事件 ─────────────────────────────────────
 
 const resolveIncident: Move<TragedyGameState> = (
@@ -3093,7 +3077,7 @@ const resolveIncident: Move<TragedyGameState> = (
 ) => {
   if (playerID !== '0') return INVALID_MOVE;
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
-  if (typeof triggered !== 'boolean') return INVALID_MOVE;
+  if (typeof triggered !== 'boolean' || hasPendingIncidentDeathRuling(G)) return INVALID_MOVE;
   if (hasPendingButterflyChoiceInteraction(G)
       || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice' || item.kind === 'breakthrough_choice')) return INVALID_MOVE;
 
@@ -3120,7 +3104,7 @@ const resolveIncident: Move<TragedyGameState> = (
     return;
   }
 
-  if (!hasPendingIncidentResolutionInteractions(G)) {
+  if (!hasPendingIncidentResolutionInteractions(G) && !hasPendingIncidentDeathRuling(G)) {
     // These rulings can require a real choice. Once it has been made, both
     // occurrence and non-occurrence follow the same route in auto mode.
     const enterNight = G.v1.settings.autoResolve && G.scriptOpen?.tragedySetId === 'first_steps'
@@ -3649,7 +3633,7 @@ const confirmIncidentsComplete: Move<TragedyGameState> = (
   if (ctx.phase !== 'incidents') return INVALID_MOVE;
   if (hasPendingButterflyChoiceInteraction(G)
       || G.v1.pendingInteractions.some(item => item.kind === 'light_of_hope_choice' || item.kind === 'breakthrough_choice')) return INVALID_MOVE;
-  if (hasPendingIncidentResolutionInteractions(G)) return INVALID_MOVE;
+  if (hasPendingIncidentResolutionInteractions(G) || hasPendingIncidentDeathRuling(G)) return INVALID_MOVE;
 
   removePendingInteractionBySource(G, 'incident_resolution');
   events.endPhase();
